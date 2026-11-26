@@ -168,6 +168,7 @@ DLP-событий о них не пишет.
 - `/orgs/{org_id}/link-whitelist`, `GET /link-whitelist/default` — разрешённые ссылки
 - `/orgs/{org_id}/devices` — зарегистрированные устройства
 - `/orgs/{org_id}/access/legitimate`, `/orgs/{org_id}/access/elevated` — согласованный доступ и повышенные права
+- `/orgs/{org_id}/counterparties` — доверенные контрагенты: `POST` `{"name", "contacts": [{"email", "name"}]}`, `GET`, `DELETE /{counterparty_id}` (вместе со всеми лицами); лица — `POST /{counterparty_id}/contacts` `{"email", "name"}`, `DELETE /{counterparty_id}/contacts/{contact_id}`. Доверие выдаётся точным адресам, не доменам; один адрес — одно действующее доверие в организации; действует только для аккаунта с подтверждённым email; список видит только officer
 
 Каждая группа: `POST` — добавить, `GET` — список, `DELETE .../{entry_id}` — убрать.
 

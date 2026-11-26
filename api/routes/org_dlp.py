@@ -2,18 +2,27 @@
 api/routes/org_dlp.py — DLP-базы организации, которые ведёт
 security_officer: домены под наблюдением (блок 1), белый список ссылок
 (блок 2), реестр устройств (блок 5), согласованный доступ и повышенные
-права (блок 6). Удаление везде мягкое ([РЕШЕНИЕ 11]).
+права (блок 6), доверенные контрагенты (mimir_external_counterparty_v1.md
+§3). Удаление везде мягкое ([РЕШЕНИЕ 11]).
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from api.deps import access_store, get_current_user, require_security_officer, watchlist_store
+from api.deps import (
+    access_store, counterparties_store, get_current_user, require_security_officer,
+    watchlist_store,
+)
 from api.schemas import (
     AccessGrantOut,
     AccessGrantsListResponse,
+    AddCounterpartyRequest,
     AddDomainRequest,
+    CounterpartiesListResponse,
+    CounterpartyOut,
+    TrustedContactIn,
+    TrustedContactOut,
     DeviceOut,
     DevicesListResponse,
     GrantAccessRequest,
@@ -25,6 +34,7 @@ from api.schemas import (
 )
 from core.access_store import AccessError
 from core.auth_store import User
+from core.counterparties_store import CounterpartiesError
 from core.watchlist_store import WatchlistError
 
 router = APIRouter()
@@ -209,3 +219,82 @@ def revoke_elevated_rights(
     except AccessError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"status": "removed"}
+
+# --------- Доверенные контрагенты (mimir_external_counterparty_v1.md §3) ---------
+#
+# Офицер при заключении договора опрашивает контрагента и вносит названных
+# им лиц. Всё — только security_officer, в том числе просмотр: рядовой
+# сотрудник не должен знать, куда слать незаметнее.
+
+
+@router.post("/orgs/{org_id}/counterparties", response_model=CounterpartyOut)
+def add_counterparty(
+    org_id: str, req: AddCounterpartyRequest, current_user: User = Depends(get_current_user),
+):
+    """Новый доверенный контрагент, сразу с лицами (необязательно).
+    Повтор адреса, уже доверенного в этой организации, — 400, и не
+    вносится ничего."""
+    require_security_officer(org_id, current_user)
+    try:
+        counterparty = counterparties_store.add_counterparty(
+            org_id, req.name, current_user.user_id,
+            contacts=[(c.email, c.name) for c in req.contacts],
+        )
+    except CounterpartiesError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return CounterpartyOut(**counterparty.to_public_dict())
+
+
+@router.get("/orgs/{org_id}/counterparties", response_model=CounterpartiesListResponse)
+def list_counterparties(org_id: str, current_user: User = Depends(get_current_user)):
+    require_security_officer(org_id, current_user)
+    return CounterpartiesListResponse(counterparties=[
+        CounterpartyOut(**c.to_public_dict())
+        for c in counterparties_store.list_counterparties(org_id)
+    ])
+
+
+@router.delete("/orgs/{org_id}/counterparties/{counterparty_id}")
+def revoke_counterparty(
+    org_id: str, counterparty_id: str, current_user: User = Depends(get_current_user),
+):
+    """Отозвать доверие контрагенту целиком — вместе со всеми его лицами.
+    Решение принимает руководство на месте, исполняет офицер."""
+    require_security_officer(org_id, current_user)
+    try:
+        counterparties_store.revoke_counterparty(org_id, counterparty_id, current_user.user_id)
+    except CounterpartiesError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"status": "revoked"}
+
+
+@router.post(
+    "/orgs/{org_id}/counterparties/{counterparty_id}/contacts", response_model=TrustedContactOut,
+)
+def add_trusted_contact(
+    org_id: str, counterparty_id: str, req: TrustedContactIn,
+    current_user: User = Depends(get_current_user),
+):
+    require_security_officer(org_id, current_user)
+    try:
+        contact = counterparties_store.add_contact(
+            org_id, counterparty_id, req.email, req.name, current_user.user_id,
+        )
+    except CounterpartiesError as exc:
+        status = 404 if "не найден" in str(exc) else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    return TrustedContactOut(**contact.to_public_dict())
+
+
+@router.delete("/orgs/{org_id}/counterparties/{counterparty_id}/contacts/{contact_id}")
+def revoke_trusted_contact(
+    org_id: str, counterparty_id: str, contact_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    """Отозвать доверие одному лицу (например, уволился у контрагента)."""
+    require_security_officer(org_id, current_user)
+    try:
+        counterparties_store.revoke_contact(org_id, counterparty_id, contact_id, current_user.user_id)
+    except CounterpartiesError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"status": "revoked"}

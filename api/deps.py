@@ -19,6 +19,7 @@ from core.access_store import AccessStore
 from core.auth_store import AuthStore, User
 from core.config import get_settings
 from core.contacts_store import ContactsStore
+from core.counterparties_store import CounterpartiesStore
 from core.delivery_gate import DeliveryGate
 from core.dlp_events_store import DLPEventsStore
 from core.dlp_gate import DLPGate
@@ -46,6 +47,7 @@ isolation_store = IsolationStore()
 watchlist_store = WatchlistStore()
 access_store = AccessStore()
 isolation_decisions_store = IsolationDecisionsStore()
+counterparties_store = CounterpartiesStore()
 mailer: Mailer = make_mailer(settings.mail)
 
 # Проверяющий перед доставкой (core/delivery_gate.py). Транспорт получает

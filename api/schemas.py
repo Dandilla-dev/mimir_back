@@ -274,6 +274,40 @@ class WatchlistListResponse(BaseModel):
     domains: list[WatchlistDomainOut]
 
 
+# --------- Доверенные контрагенты (mimir_external_counterparty_v1.md §3) ---------
+
+class TrustedContactIn(BaseModel):
+    email: EmailStr
+    name: str = ""
+
+
+class AddCounterpartyRequest(BaseModel):
+    name: str = Field(..., min_length=1)
+    contacts: list[TrustedContactIn] = []
+
+
+class TrustedContactOut(BaseModel):
+    contact_id: str
+    counterparty_id: str
+    email: str
+    name: str
+    added_by: str
+    added_at: float
+
+
+class CounterpartyOut(BaseModel):
+    counterparty_id: str
+    org_id: str
+    name: str
+    added_by: str
+    added_at: float
+    contacts: list[TrustedContactOut]
+
+
+class CounterpartiesListResponse(BaseModel):
+    counterparties: list[CounterpartyOut]
+
+
 class WhitelistDomainOut(BaseModel):
     entry_id: str
     org_id: str
