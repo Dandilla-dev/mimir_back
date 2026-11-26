@@ -61,6 +61,7 @@ delivery_gate: DeliveryGate | None = (
         watchlist_store=watchlist_store,
         access_store=access_store,
         isolation_store=isolation_store,
+        counterparties_store=counterparties_store,
         moderation_store=moderation_store,
         dlp_events_store=dlp_events_store,
     )

@@ -89,12 +89,20 @@ class ParserLookups:
     Дефолты соответствуют решению "0 до готовности баз" — см. docstring
     модуля. Реальные реализации подключаются извне (см.
     make_lookups_from_contacts_store/make_lookups_from_watchlist_store/
-    make_lookups_from_access_store ниже — HR пока не реализована, для
-    is_internal_employee фабрики нет).
+    make_lookups_from_access_store, make_lookups_from_membership,
+    make_lookups_from_counterparties_store ниже).
+
+    is_internal_employee по умолчанию — «ВНЕШНИЙ» (False): если источник
+    забыли подключить, система лишний раз тревожит, а не молча
+    пропускает утечку («при сомнении — вне», mimir_dlp_features_v1.md;
+    mimir_external_counterparty_v1.md §2). До 2026-11-26 было наоборот —
+    заглушка «внутри», и правила против утечки наружу не срабатывали
+    никогда (аудит Б1).
     """
 
     is_known_contact: Callable[[str], bool] = lambda address: False
-    is_internal_employee: Callable[[str], bool] = lambda address: True  # ждёт HR (не реализована), дефолт "внутри" = 0 = тихо
+    is_internal_employee: Callable[[str], bool] = lambda address: False  # «при сомнении — вне»
+    is_trusted_counterparty: Callable[[str], bool] = lambda address: False  # нейтрален, если counterparties_store не подключён
     is_domain_watchlisted: Callable[[str], bool] = lambda domain: False  # нейтрален, если watchlist_store не подключён (см. core/watchlist_store.py)
     is_link_whitelisted: Callable[[str], bool] = lambda domain: True  # нейтрален, если watchlist_store не подключён
     is_device_registered: Callable[[str], bool] = lambda device_id: True  # нейтрален, если access_store не подключён (см. core/access_store.py)
@@ -159,6 +167,32 @@ def make_lookups_from_access_store(access_store, org_id: str, subject_user_id: s
             org_id, subject_user_id
         ),
         has_elevated_rights=lambda user: access_store.has_elevated_rights(org_id, subject_user_id),
+    )
+
+
+def make_lookups_from_membership(auth_store, org_store, org_id: str) -> ParserLookups:
+    """Кто внутренний (аудит Б1, В6): адрес принадлежит аккаунту с
+    одобренным членством в ТОЙ ЖЕ организации org_id — на момент проверки.
+    Внешние: нет аккаунта, нет членства, заявка pending, другая
+    организация (даже с тем же доменом почты), standalone. Не по домену
+    почты — адрес можно зарегистрировать любой; членство подтверждает
+    офицер. Не по контактам — их ведёт сам сотрудник."""
+
+    def is_internal(address: str) -> bool:
+        user = auth_store.user_by_email(address)
+        if user is None:
+            return False
+        membership = org_store.get_active_membership(user.user_id)
+        return membership is not None and membership.org_id == org_id
+
+    return ParserLookups(is_internal_employee=is_internal)
+
+
+def make_lookups_from_counterparties_store(counterparties_store, org_id: str) -> ParserLookups:
+    """Доверенные контрагенты организации (core/counterparties_store.py):
+    адрес внесён офицером и аккаунт с ним подтвердил email."""
+    return ParserLookups(
+        is_trusted_counterparty=lambda address: counterparties_store.is_trusted(org_id, address),
     )
 
 
@@ -353,10 +387,14 @@ def parse_raw_message(
     events: list[DLPEvent] = []
     for counterparty in counterparties:
         domain = _domain_of(counterparty)
+        external = not lookups.is_internal_employee(counterparty)
         events.append(
             DLPEvent(
                 is_incoming=not is_outgoing,
-                counterparty_external=not lookups.is_internal_employee(counterparty),
+                counterparty_external=external,
+                # «Доверенный» имеет смысл только для внешнего: коллега,
+                # случайно внесённый в доверенные, остаётся просто коллегой.
+                counterparty_trusted=external and lookups.is_trusted_counterparty(counterparty),
                 counterparty_new=not lookups.is_known_contact(counterparty),
                 counterparty_address_personal=domain in _PERSONAL_EMAIL_DOMAINS,
                 counterparty_domain_watchlisted=lookups.is_domain_watchlisted(domain),

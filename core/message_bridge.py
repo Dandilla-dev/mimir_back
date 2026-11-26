@@ -61,6 +61,8 @@ from core.message_parser import (
     RawMessage,
     make_lookups_from_access_store,
     make_lookups_from_contacts_store,
+    make_lookups_from_counterparties_store,
+    make_lookups_from_membership,
     make_lookups_from_watchlist_store,
     parse_raw_message,
 )
@@ -132,6 +134,9 @@ def _lookups_for(
     access_store,
     org_id: str | None,
     subject_user_id: str,
+    auth_store=None,
+    org_store=None,
+    counterparties_store=None,
 ) -> ParserLookups:
     """Собирает ParserLookups из всех источников, которые сейчас
     подключены. Каждый источник расширяет свой набор полей независимо
@@ -164,6 +169,20 @@ def _lookups_for(
     is_device_registered = DEFAULT_LOOKUPS.is_device_registered
     has_legitimate_access = DEFAULT_LOOKUPS.has_legitimate_access
     has_elevated_rights = DEFAULT_LOOKUPS.has_elevated_rights
+
+    # Внутренний / доверенный (аудит Б1, mimir_external_counterparty_v1.md):
+    # без источника — дефолт «внешний, не доверенный».
+    is_internal_employee = DEFAULT_LOOKUPS.is_internal_employee
+    if auth_store is not None and org_store is not None and org_id is not None:
+        is_internal_employee = make_lookups_from_membership(
+            auth_store, org_store, org_id,
+        ).is_internal_employee
+    is_trusted_counterparty = DEFAULT_LOOKUPS.is_trusted_counterparty
+    if counterparties_store is not None and org_id is not None:
+        is_trusted_counterparty = make_lookups_from_counterparties_store(
+            counterparties_store, org_id,
+        ).is_trusted_counterparty
+
     if access_store is not None and org_id is not None:
         access_lookups = make_lookups_from_access_store(access_store, org_id, subject_user_id)
         is_device_registered = access_lookups.is_device_registered
@@ -172,6 +191,8 @@ def _lookups_for(
 
     return ParserLookups(
         is_known_contact=is_known_contact,
+        is_internal_employee=is_internal_employee,
+        is_trusted_counterparty=is_trusted_counterparty,
         is_domain_watchlisted=is_domain_watchlisted,
         is_link_whitelisted=is_link_whitelisted,
         is_device_registered=is_device_registered,
@@ -187,6 +208,7 @@ def check_outgoing(
     contacts_store=None,
     watchlist_store=None,
     access_store=None,
+    counterparties_store=None,
 ) -> DLPCheck | None:
     """Исходящая проверка — утечка конфиденциальных данных от сотрудника.
     Срабатывает, только если у отправителя активное (approved) членство в
@@ -217,7 +239,8 @@ def check_outgoing(
         device_id=message.device_id,  # сотрудник = отправитель здесь, устройство совпадает
     )
     lookups = _lookups_for(
-        contacts_store, watchlist_store, access_store, membership.org_id, message.sender_id
+        contacts_store, watchlist_store, access_store, membership.org_id, message.sender_id,
+        auth_store=auth_store, org_store=org_store, counterparties_store=counterparties_store,
     )
     events = parse_raw_message(raw, lookups)
     return DLPCheck(subject_user_id=message.sender_id, is_incoming=False, events=events)
@@ -230,6 +253,7 @@ def check_incoming(
     contacts_store=None,
     watchlist_store=None,
     access_store=None,
+    counterparties_store=None,
 ) -> list[DLPCheck]:
     """Входящая проверка — фишинг/вредоносные вложения. Срабатывает только
     для получателей с активным (approved) членством в организации — по
@@ -292,7 +316,10 @@ def check_incoming(
             # оставляем None -> признак остаётся нейтральным.
         )
         org_id = member_org_ids[recipient_id]
-        lookups = _lookups_for(contacts_store, watchlist_store, access_store, org_id, recipient_id)
+        lookups = _lookups_for(
+            contacts_store, watchlist_store, access_store, org_id, recipient_id,
+            auth_store=auth_store, org_store=org_store, counterparties_store=counterparties_store,
+        )
         events = parse_raw_message(raw, lookups)
         checks.append(DLPCheck(subject_user_id=recipient_id, is_incoming=True, events=events))
 

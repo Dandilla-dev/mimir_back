@@ -5,6 +5,11 @@ core/dlp_features.py — кодировщик "сырое DLP-событие" ->
 Реализует схему из mimir_dlp_features_encoding_v1.md (блоки 1, 2, 3, 5, 6).
 Итоговый вектор — 24 числа, порядок клеток зафиксирован в FEATURE_ORDER.
 
+Поле counterparty_trusted (контрагент внесён офицером в доверенные,
+mimir_external_counterparty_v1.md §4) в вектор НЕ входит: кодировка v1
+не меняется до обучения модели, признак пишется в датасет и используется
+эвристиками; в вектор — в кодировке v2.
+
 Признаки блока 3, зависящие от HR-интеграции (near_termination,
 on_official_leave), принимают bool | None: None означает "HR-интеграция
 недоступна" и кодируется нейтральным нулём — так же, как False.
@@ -38,6 +43,9 @@ class DLPEvent:
     counterparty_new: bool
     counterparty_address_personal: bool
     counterparty_domain_watchlisted: bool
+    # Внешний контрагент, которого офицер внёс в доверенные (миграция 006).
+    # Не входит в вектор кодировки v1 — см. docstring модуля.
+    counterparty_trusted: bool = False
 
     # --- Блок 2: содержимое / вложение ---
     has_attachment: bool = False
@@ -76,6 +84,7 @@ class DLPEvent:
             "counterparty_new": self.counterparty_new,
             "counterparty_address_personal": self.counterparty_address_personal,
             "counterparty_domain_watchlisted": self.counterparty_domain_watchlisted,
+            "counterparty_trusted": self.counterparty_trusted,
             # Блок 2
             "has_attachment": self.has_attachment,
             "attachment_size_bytes": self.attachment_size_bytes,

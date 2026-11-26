@@ -123,6 +123,7 @@ class DLPGate:
         watchlist_store,
         access_store,
         isolation_store,
+        counterparties_store=None,
         moderation_store,
         dlp_events_store,
     ):
@@ -131,6 +132,7 @@ class DLPGate:
         self._contacts = contacts_store
         self._watchlist = watchlist_store
         self._access = access_store
+        self._counterparties = counterparties_store
         self._isolation = isolation_store
         self._moderation = moderation_store
         self._events = dlp_events_store
@@ -150,7 +152,7 @@ class DLPGate:
         try:
             outgoing = check_outgoing(
                 message, self._org, self._auth,
-                self._contacts, self._watchlist, self._access,
+                self._contacts, self._watchlist, self._access, self._counterparties,
             )
             if outgoing is not None:
                 state.outgoing = _Checked(outgoing, [classify(e) for e in outgoing.events])
@@ -180,7 +182,7 @@ class DLPGate:
             with db.transaction():
                 incoming = check_incoming(
                     message, self._auth, self._org,
-                    self._contacts, self._watchlist, self._access,
+                    self._contacts, self._watchlist, self._access, self._counterparties,
                 )
             state.incoming = [
                 _Checked(check, [classify(e) for e in check.events]) for check in incoming

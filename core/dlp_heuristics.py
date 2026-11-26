@@ -129,6 +129,12 @@ def _rule_confidential_marker_outgoing_external(event: DLPEvent) -> str | None:
         return None
     if not event.counterparty_external:
         return None
+    # Доверенному контрагенту — не THREAT, а ANOMALY (правило ниже,
+    # _rule_confidential_marker_outgoing_trusted): договоры, счета, NDA
+    # клиентам и поставщикам — обычная работа любого бизнеса
+    # (mimir_external_counterparty_v1.md §4).
+    if event.counterparty_trusted:
+        return None
     return "маркер конфиденциальности в исходящем сообщении внешнему контрагенту"
 
 
@@ -170,6 +176,9 @@ def _rule_new_counterparty_with_attachment(event: DLPEvent) -> str | None:
     if event.is_incoming or not event.has_attachment:
         return None
     if not event.counterparty_new or not event.counterparty_external:
+        return None
+    # Доверенного офицер внёс сознательно — для организации он не «новый».
+    if event.counterparty_trusted:
         return None
     return "вложение отправлено новому внешнему контрагенту"
 
@@ -228,10 +237,32 @@ def _rule_personal_address_outgoing_attachment(event: DLPEvent) -> str | None:
         return None
     if not event.counterparty_address_personal:
         return None
+    # Адрес доверенного лица (например, ivanov@gmail.com от контрагента-
+    # физлица) проверен офицером — это не «неизвестный личный ящик». Свой
+    # личный адрес сотрудник в доверенные не внесёт: вносит только офицер.
+    # Без этого документ с маркером доверенному на gmail давал бы две
+    # ANOMALY (маркер + личный адрес) = THREAT каждый раз.
+    if event.counterparty_trusted:
+        return None
     return "вложение отправлено на личный (некорпоративный) адрес"
 
 
+def _rule_confidential_marker_outgoing_trusted(event: DLPEvent) -> str | None:
+    """Маркер конфиденциальности доверенному контрагенту
+    (mimir_external_counterparty_v1.md §4). Не THREAT — отправка договора
+    поставщику или клиенту обычна, — но и не «ничего»: иначе доверенный
+    адрес стал бы слепым каналом для инсайдера с сообщником у контрагента.
+    Одиночная ANOMALY уходит в сводку; любой второй сигнал (нерабочий
+    день, чужое устройство, нет легитимного доступа) эскалирует до THREAT."""
+    if event.is_incoming or not event.confidentiality_marker_found:
+        return None
+    if not (event.counterparty_external and event.counterparty_trusted):
+        return None
+    return "маркер конфиденциальности в исходящем сообщении доверенному контрагенту"
+
+
 _ANOMALY_RULES = (
+    _rule_confidential_marker_outgoing_trusted,
     _rule_new_counterparty_with_attachment,
     _rule_off_hours_outgoing_attachment,
     _rule_unregistered_device_with_attachment,

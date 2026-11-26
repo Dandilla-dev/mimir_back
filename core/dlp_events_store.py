@@ -95,7 +95,7 @@ class DLPEventRecord:
 # всегда совпадает, т.к. событие строится из того же check).
 _EVENT_FIELDS = (
     "counterparty_external", "counterparty_new", "counterparty_address_personal",
-    "counterparty_domain_watchlisted",
+    "counterparty_domain_watchlisted", "counterparty_trusted",
     "has_attachment", "attachment_size_bytes", "attachment_category",
     "has_macro_or_executable_code", "confidentiality_marker_found",
     "attachment_password_protected", "has_external_link", "link_not_whitelisted",
