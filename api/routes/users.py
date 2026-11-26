@@ -42,7 +42,11 @@ def _profile(viewer: User, target_id: str) -> UserPublicOut | None:
     if not _can_see(viewer, target_id):
         return None
     user = auth_store.user_by_id(target_id)
-    return UserPublicOut(**user.to_public_dict()) if user else None
+    # Неподтверждённый аккаунт не виден никому, кроме себя (аудит Б15):
+    # его адрес никем не проверен.
+    if user is None or (not user.email_verified and user.user_id != viewer.user_id):
+        return None
+    return UserPublicOut(**user.to_public_dict())
 
 
 @router.get("/users/{user_id}", response_model=UserPublicOut)

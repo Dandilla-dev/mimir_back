@@ -30,6 +30,17 @@ MAX_FAILURES_PER_IP неудач с одного IP — дальше LoginThrott
 до тех пор, пока старые неудачи не выйдут из окна. Неверный текущий
 пароль при смене пароля считается такой же неудачей — иначе перебор
 можно было бы вести через украденную сессию.
+
+ПОДТВЕРЖДЕНИЕ EMAIL (миграция 005, аудит Б15,
+mimir_external_counterparty_v1.md §5): после регистрации на адрес
+уходит код из 6 цифр. Пока адрес не подтверждён (email_verified_at NULL),
+аккаунт может только войти, подтвердить почту и выйти — это проверяет
+api/deps.get_current_user. Код живёт CODE_LIFETIME, на ввод —
+MAX_CODE_ATTEMPTS попыток, новый код — не чаще RESEND_INTERVAL. В БД
+хранится только bcrypt-хэш кода. Зачем это системе безопасности: без
+подтверждения любой может завести аккаунт с чужим адресом
+(director@supplier.ru) — а адресу доверяют профили, правила DLP по домену
+и база доверенных контрагентов.
 """
 
 from __future__ import annotations
@@ -60,6 +71,10 @@ LOGIN_WINDOW = timedelta(minutes=15)
 MAX_FAILURES_PER_EMAIL = 5
 MAX_FAILURES_PER_IP = 20
 
+CODE_LIFETIME = timedelta(minutes=15)
+MAX_CODE_ATTEMPTS = 5
+RESEND_INTERVAL = timedelta(seconds=60)
+
 
 class AuthError(Exception):
     """Ошибка регистрации/логина (email занят, неверный пароль и т.д.)."""
@@ -76,6 +91,15 @@ class LoginThrottled(AuthError):
         self.retry_after = retry_after
 
 
+class VerificationThrottled(AuthError):
+    """Новый код запрошен слишком рано. retry_after — через сколько
+    секунд можно запросить снова."""
+
+    def __init__(self, retry_after: int):
+        super().__init__(f"Новый код можно запросить через {retry_after} с")
+        self.retry_after = retry_after
+
+
 @dataclass
 class User:
     user_id: str
@@ -84,10 +108,21 @@ class User:
     password_hash: str
     salt: str | None
     created_at: float = field(default_factory=time.time)
+    # Когда подтверждён email; None — не подтверждён (миграция 005).
+    email_verified_at: float | None = None
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
     def to_public_dict(self) -> dict:
         """Данные о пользователе, безопасные для отдачи клиенту (без хэша/соли)."""
         return {"user_id": self.user_id, "email": self.email, "name": self.name}
+
+    def to_self_dict(self) -> dict:
+        """То же плюс то, что нужно знать только самому пользователю —
+        подтверждён ли его email (ответы /auth/*)."""
+        return {**self.to_public_dict(), "email_verified": self.email_verified}
 
 
 def _hash_password(password: str) -> str:
@@ -120,10 +155,11 @@ def _row_to_user(row: dict) -> User:
         password_hash=row["password_hash"],
         salt=row["salt"],
         created_at=db.from_db_time(row["created_at"]),
+        email_verified_at=db.from_db_time(row["email_verified_at"]),
     )
 
 
-_USER_COLUMNS = "user_id, email, name, password_hash, salt, created_at"
+_USER_COLUMNS = "user_id, email, name, password_hash, salt, created_at, email_verified_at"
 
 
 class AuthStore:
@@ -254,6 +290,74 @@ class AuthStore:
             revoked = cur.rowcount
         logger.info("Пароль изменён: %s (завершено других сессий: %d)", user.email, revoked)
         return revoked
+
+    # --------- Подтверждение email ---------
+
+    def issue_verification_code(self, user: User) -> str:
+        """Создаёт новый код (старый, если был, перестаёт действовать) и
+        возвращает его — отправить письмом должен вызывающий код
+        (api/routes/auth.py, через core/mailer.py). Не чаще
+        RESEND_INTERVAL — иначе VerificationThrottled: по кнопке «выслать
+        ещё раз» нельзя забить чужой почтовый ящик или обнулять счётчик
+        попыток бесконечно."""
+        if user.email_verified:
+            raise AuthError("Email уже подтверждён")
+        code = f"{secrets.randbelow(10**6):06d}"
+        with db.transaction() as conn:
+            row = conn.execute(
+                "SELECT GREATEST(0, EXTRACT(EPOCH FROM (sent_at + %s - now()))) AS wait "
+                "FROM email_verification_codes WHERE user_id = %s FOR UPDATE",
+                (RESEND_INTERVAL, user.user_id),
+            ).fetchone()
+            if row is not None and row["wait"] > 0:
+                raise VerificationThrottled(int(row["wait"]) + 1)
+            conn.execute(
+                "INSERT INTO email_verification_codes (user_id, code_hash, sent_at, expires_at) "
+                "VALUES (%s, %s, now(), now() + %s) "
+                "ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, "
+                "sent_at = EXCLUDED.sent_at, expires_at = EXCLUDED.expires_at, attempts = 0",
+                (user.user_id, _hash_password(code), CODE_LIFETIME),
+            )
+        logger.info("Выдан код подтверждения email: %s", user.email)
+        return code
+
+    def verify_email(self, user: User, code: str) -> None:
+        """Проверяет код. Верный — email подтверждён, код удаляется.
+        Неверный — счётчик попыток +1 (запись сохраняется, даже если ниже
+        поднимается ошибка). После MAX_CODE_ATTEMPTS неудач код больше не
+        принимается даже верный — нужен новый."""
+        if user.email_verified:
+            raise AuthError("Email уже подтверждён")
+        error: str | None = None
+        with db.transaction() as conn:
+            row = conn.execute(
+                "SELECT code_hash, attempts, expires_at > now() AS alive "
+                "FROM email_verification_codes WHERE user_id = %s FOR UPDATE",
+                (user.user_id,),
+            ).fetchone()
+            if row is None or not row["alive"]:
+                error = "Код истёк или не запрашивался — запросите новый"
+            elif row["attempts"] >= MAX_CODE_ATTEMPTS:
+                error = "Слишком много неверных попыток — запросите новый код"
+            elif not bcrypt.checkpw(code.strip().encode("utf-8"), row["code_hash"].encode("ascii")):
+                conn.execute(
+                    "UPDATE email_verification_codes SET attempts = attempts + 1 WHERE user_id = %s",
+                    (user.user_id,),
+                )
+                error = "Неверный код"
+            else:
+                conn.execute(
+                    "UPDATE users SET email_verified_at = now() WHERE user_id = %s",
+                    (user.user_id,),
+                )
+                conn.execute(
+                    "DELETE FROM email_verification_codes WHERE user_id = %s", (user.user_id,),
+                )
+        # Ошибка поднимается ПОСЛЕ выхода из транзакции — иначе откатился
+        # бы и счётчик попыток, и перебор кода стал бы бесконечным.
+        if error is not None:
+            raise AuthError(error)
+        logger.info("Email подтверждён: %s", user.email)
 
     # --------- Защита от перебора ---------
 

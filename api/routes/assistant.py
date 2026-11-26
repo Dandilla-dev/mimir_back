@@ -83,7 +83,8 @@ async def ws_chat(websocket: WebSocket):
         )
     except (asyncio.TimeoutError, ValueError, WebSocketDisconnect):
         user = None
-    if user is None:
+    # Неподтверждённый email — как недействительный токен (аудит Б15).
+    if user is None or not user.email_verified:
         await websocket.close(code=1008)
         return
 

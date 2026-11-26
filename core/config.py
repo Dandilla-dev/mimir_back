@@ -80,11 +80,25 @@ class ServerConfig:
 
 
 @dataclass
+class MailConfig:
+    """Отправка писем (core/mailer.py). Всё — из .env: это секреты и то,
+    что отличается между машинами."""
+    backend: str = "log"  # log — код в лог сервера (разработка); smtp — настоящая почта
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    smtp_starttls: bool = True
+
+
+@dataclass
 class Settings:
     claude: ClaudeConfig = field(default_factory=ClaudeConfig)
     whisper: WhisperConfig = field(default_factory=WhisperConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
+    mail: MailConfig = field(default_factory=MailConfig)
 
     @classmethod
     def load(cls, path: Path = CONFIG_PATH) -> "Settings":
@@ -124,6 +138,15 @@ class Settings:
                 ) or DEFAULT_CORS_ORIGINS,
                 load_local_model=_env_flag("LOAD_LOCAL_MODEL", ServerConfig.load_local_model),
                 dlp_enabled=_env_flag("DLP_ENABLED", ServerConfig.dlp_enabled),
+            ),
+            mail=MailConfig(
+                backend=os.getenv("MAIL_BACKEND", MailConfig.backend).strip().lower(),
+                smtp_host=os.getenv("SMTP_HOST") or None,
+                smtp_port=int(os.getenv("SMTP_PORT", str(MailConfig.smtp_port))),
+                smtp_user=os.getenv("SMTP_USER") or None,
+                smtp_password=os.getenv("SMTP_PASSWORD") or None,
+                smtp_from=os.getenv("SMTP_FROM") or None,
+                smtp_starttls=_env_flag("SMTP_STARTTLS", MailConfig.smtp_starttls),
             ),
         )
 

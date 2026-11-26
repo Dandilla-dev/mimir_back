@@ -46,6 +46,10 @@ class RegisterRequest(BaseModel):
     name: str = ""
 
 
+class VerifyEmailRequest(BaseModel):
+    code: str = Field(..., pattern=r"^\d{6}$")
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1)

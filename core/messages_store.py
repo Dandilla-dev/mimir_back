@@ -174,9 +174,14 @@ class MessagesStore:
         if not text.strip() and not attachments:
             raise MessagesError("Сообщение не может быть пустым (нет ни текста, ни вложений)")
 
+        # Аккаунт с неподтверждённым email для системы ещё не существует
+        # (аудит Б15) — написать ему нельзя, ответ тот же, что для
+        # несуществующего: не подтверждаем, что такой id есть.
         with db.transaction() as conn:
             rows = conn.execute(
-                "SELECT user_id FROM users WHERE user_id = ANY(%s)", (recipient_ids,),
+                "SELECT user_id FROM users WHERE user_id = ANY(%s) "
+                "AND email_verified_at IS NOT NULL",
+                (recipient_ids,),
             ).fetchall()
         missing = set(recipient_ids) - {r["user_id"] for r in rows}
         if missing:

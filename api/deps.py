@@ -22,6 +22,7 @@ from core.contacts_store import ContactsStore
 from core.delivery_gate import DeliveryGate
 from core.dlp_events_store import DLPEventsStore
 from core.dlp_gate import DLPGate
+from core.mailer import Mailer, make_mailer
 from core.isolation_decisions_store import IsolationDecisionsStore
 from core.isolation_store import IsolationStore
 from core.messages_store import MessagesStore
@@ -45,6 +46,7 @@ isolation_store = IsolationStore()
 watchlist_store = WatchlistStore()
 access_store = AccessStore()
 isolation_decisions_store = IsolationDecisionsStore()
+mailer: Mailer = make_mailer(settings.mail)
 
 # Проверяющий перед доставкой (core/delivery_gate.py). Транспорт получает
 # его только через get_delivery_gate() и не знает, что это DLP. None —
@@ -65,14 +67,27 @@ delivery_gate: DeliveryGate | None = (
 )
 
 
+def get_mailer() -> Mailer:
+    """FastAPI-зависимость: кто отправляет письма. Автотесты подменяют
+    её своим отправителем, который запоминает коды."""
+    return mailer
+
+
 def get_delivery_gate() -> DeliveryGate | None:
     """FastAPI-зависимость для транспорта. Тесты подменяют её через
     app.dependency_overrides (например, на None — проверка Продукта 3)."""
     return delivery_gate
 
 
-def get_current_user(authorization: str | None = Header(default=None)) -> User:
-    """Достаёт пользователя по заголовку Authorization: Bearer <token>."""
+EMAIL_NOT_VERIFIED_DETAIL = (
+    "Email не подтверждён — введите код из письма (POST /auth/verify-email)"
+)
+
+
+def get_current_user_unverified_ok(authorization: str | None = Header(default=None)) -> User:
+    """Пользователь по заголовку Authorization: Bearer <token> — в том числе
+    с неподтверждённым email. Только для /auth/me и подтверждения почты:
+    всё остальное — через get_current_user."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Не передан токен авторизации")
 
@@ -80,6 +95,19 @@ def get_current_user(authorization: str | None = Header(default=None)) -> User:
     user = auth_store.user_by_token(token)
     if user is None:
         raise HTTPException(status_code=401, detail="Недействительный токен")
+    return user
+
+
+def get_current_user(authorization: str | None = Header(default=None)) -> User:
+    """Пользователь по токену, ТОЛЬКО с подтверждённым email (аудит, Б15).
+    Неподтверждённый аккаунт может лишь войти, подтвердить почту и выйти —
+    для системы его ещё нет: ни сообщений, ни организаций, ни контактов,
+    ни профилей (mimir_external_counterparty_v1.md §5). Ответ 403, а не
+    401: токен настоящий, клиенту нужно показать экран ввода кода, а не
+    экран входа."""
+    user = get_current_user_unverified_ok(authorization)
+    if not user.email_verified:
+        raise HTTPException(status_code=403, detail=EMAIL_NOT_VERIFIED_DETAIL)
     return user
 
 

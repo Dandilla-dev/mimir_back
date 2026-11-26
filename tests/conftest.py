@@ -33,11 +33,26 @@ os.environ["BCRYPT_ROUNDS"] = "4"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from api.deps import get_mailer  # noqa: E402
 from api.server import app  # noqa: E402
 from core import db  # noqa: E402
 from core.migrate import migrate  # noqa: E402
 
 PASSWORD = "password123"
+
+
+class FakeMailer:
+    """Вместо настоящей почты: запоминает последний код для каждого
+    адреса, чтобы тест мог его «прочитать из письма»."""
+
+    def __init__(self):
+        self.codes: dict[str, str] = {}
+
+    def send_verification_code(self, email: str, code: str) -> None:
+        self.codes[email] = code
+
+
+fake_mailer = FakeMailer()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -60,13 +75,21 @@ def _clean_db():
             ).fetchall()
         ]
         conn.execute(f"TRUNCATE {', '.join(tables)} CASCADE")
+    fake_mailer.codes.clear()
     yield
 
 
 @pytest.fixture(scope="session")
 def client():
+    app.dependency_overrides[get_mailer] = lambda: fake_mailer
     with TestClient(app) as c:
         yield c
+    app.dependency_overrides.pop(get_mailer, None)
+
+
+@pytest.fixture
+def mailer() -> FakeMailer:
+    return fake_mailer
 
 
 class Api:
@@ -76,11 +99,19 @@ class Api:
     def __init__(self, client: TestClient):
         self.c = client
 
-    def register(self, email: str, name: str = "") -> tuple[str, dict]:
+    def register(self, email: str, name: str = "", verify: bool = True) -> tuple[str, dict]:
+        """Регистрация. По умолчанию сразу подтверждает email кодом «из
+        письма» (FakeMailer) — тем же путём, что пользователь. verify=False
+        — оставить аккаунт неподтверждённым (tests/test_email_verification.py)."""
         r = self.c.post("/auth/register", json={"email": email, "password": PASSWORD, "name": name})
         assert r.status_code == 200, r.text
         body = r.json()
-        return body["user"]["user_id"], {"Authorization": f"Bearer {body['token']}"}
+        headers = {"Authorization": f"Bearer {body['token']}"}
+        if verify:
+            code = fake_mailer.codes[body["user"]["email"]]
+            v = self.c.post("/auth/verify-email", json={"code": code}, headers=headers)
+            assert v.status_code == 200, v.text
+        return body["user"]["user_id"], headers
 
     def create_org(self, headers: dict, name: str = "Corp") -> str:
         r = self.c.post("/orgs", json={"name": name}, headers=headers)

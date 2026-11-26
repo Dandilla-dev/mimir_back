@@ -52,6 +52,11 @@ async def _purge_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.mail.backend == "log":
+        logger.warning(
+            "MAIL_BACKEND=log: коды подтверждения email пишутся в лог, письма не "
+            "отправляются. Для боевого сервера задайте MAIL_BACKEND=smtp (core/mailer.py)."
+        )
     purge_task = asyncio.create_task(_purge_loop())
     try:
         yield
