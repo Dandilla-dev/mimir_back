@@ -73,6 +73,8 @@ api/
 core/
   db.py, migrate.py          — подключение к PostgreSQL, транзакции, миграции
   *_store.py                 — хранилища (по одному на сущность)
+  delivery_gate.py           — интерфейс «проверяющий перед доставкой» (сторона транспорта)
+  dlp_gate.py                — DLP как проверяющий: решение, удержание, изоляция
   message_parser.py,
   message_bridge.py,
   dlp_features.py,
@@ -84,6 +86,14 @@ voice/    — голосовой модуль (не подключён к API)
 migrations/ — схема БД
 tests/      — автотесты (pytest)
 ```
+
+**Граница слоёв.** Транспорт (`core/messages_store.py`, `core/delivery_gate.py`,
+`api/routes/messages.py`) не импортирует DLP, модерацию, изоляцию и
+организации: перед доставкой он спрашивает проверяющего (`DeliveryGate`) и
+выполняет ответ — доставить / удержать / отказать. Проверяющего нет —
+доставляет всегда. Граница проверяется `tests/test_layer_boundary.py`.
+`DLP_ENABLED=false` в `.env` — мессенджер без DLP-проверки на отправке
+(маршруты `/moderation/*` и `/orgs/*` при этом остаются).
 
 ## Эндпоинты
 
@@ -119,13 +129,14 @@ DLP-событий о них не пишет.
 - `GET /conversations/{conversation_key}/messages` — сообщения чата (и группового)
 - `GET /messages/history/{other_user_id}` — переписка 1-на-1
 - `GET /messages/inbox` — общая лента всех сообщений
-- `GET /messages/{message_id}/attachments/{attachment_id}` — скачать вложение (получатель — только доставленного; officer — удержанного в своей организации)
+- `GET /messages/{message_id}/attachments/{attachment_id}` — скачать вложение (отправитель — своё, пока не стёрто; получатель — только доставленного)
 
 Списки постраничные: `?limit=50` (до 200) и `?before=<next_before из прошлого ответа>`.
 Первая страница — самые свежие, внутри страницы — от старых к новым.
 
 **Модерация** (security_officer своей организации).
 - `GET /moderation/pending` — очередь удержанных
+- `GET /moderation/{hold_id}/attachments/{attachment_id}` — вложение удержанного сообщения, пока удержание открыто
 - `POST /moderation/{hold_id}/approve`, `POST /moderation/{hold_id}/reject` — тело `{"reviewer_confidence": "confident" | "unsure"}` по желанию
 - `GET /moderation/decisions` — журнал решений
 - `GET /moderation/anomaly-summary` — сводка ANOMALY по сотрудникам

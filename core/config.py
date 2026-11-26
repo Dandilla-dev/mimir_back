@@ -72,6 +72,11 @@ class ServerConfig:
     # (requirements-ml.txt). По умолчанию выключена: обученных весов ещё
     # нет, со случайными весами она только тратит память и время запуска.
     load_local_model: bool = False
+    # DLP-проверка сообщений перед доставкой (core/dlp_gate.py). false —
+    # мессенджер без DLP (Продукт 3): сообщения доставляются всегда.
+    # Маршруты /moderation/* и /orgs/* при этом остаются (см.
+    # mimir_layer_separation_v1.md §6).
+    dlp_enabled: bool = True
 
 
 @dataclass
@@ -118,6 +123,7 @@ class Settings:
                     o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
                 ) or DEFAULT_CORS_ORIGINS,
                 load_local_model=_env_flag("LOAD_LOCAL_MODEL", ServerConfig.load_local_model),
+                dlp_enabled=_env_flag("DLP_ENABLED", ServerConfig.dlp_enabled),
             ),
         )
 

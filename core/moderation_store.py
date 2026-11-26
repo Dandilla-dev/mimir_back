@@ -15,11 +15,11 @@ THREAT-классификации (core/dlp_heuristics.ThreatLevel.THREAT).
 это ТОЛЬКО хранилище удержанных сообщений — само не решает, что считать
 THREAT (это дело core/dlp_heuristics.py) и не доставляет сообщения само
 (доставка — вызов core/messages_store.store(), которым управляет
-api/server.py). Модуль не импортирует dlp_heuristics вообще — держит
+транспорт по ответу core/dlp_gate.py). Модуль не импортирует dlp_heuristics вообще — держит
 только messages_store.Message и текстовые причины, полученные готовыми.
 
-РОЛИ: право approve/reject проверяется в api/server.py
-(_require_moderation_access — security_officer организации из
+РОЛИ: право approve/reject проверяется в api/routes/moderation.py
+(api/deps.require_moderation_access — security_officer организации из
 PendingMessage.org_id), не здесь. Решение человека этот стор тоже не
 хранит — resolve() только закрывает удержание; кто/когда/что решил
 записывается в core/moderation_decisions_store.py.
@@ -89,7 +89,7 @@ class ModerationStore:
     def hold(self, message: Message, threat_reasons: list[str], org_id: str) -> PendingMessage:
         """Ставит удержание на сообщение, уже сохранённое через
         messages_store.store(message, status=PENDING_MODERATION) в той же
-        транзакции (api/server.py). Сообщение со статусом delivered
+        транзакции (core/dlp_gate.py, record()). Сообщение со статусом delivered
         удерживать нельзя — оно уже видно получателю, это и есть дыра,
         которую очередь закрывает."""
         pending = PendingMessage(
@@ -131,17 +131,6 @@ class ModerationStore:
             raise ModerationError(f"Запись модерации {hold_id} не найдена")
         return self._row_to_pending(row)
 
-    def get_open_by_message(self, message_id: str) -> PendingMessage | None:
-        """Открытое удержание этого сообщения, если есть — чтобы officer
-        мог открыть вложение удержанного сообщения перед решением."""
-        with db.transaction() as conn:
-            row = conn.execute(
-                f"SELECT {_H_COLS} FROM moderation_holds "
-                "WHERE message_id = %s AND resolved_at IS NULL",
-                (message_id,),
-            ).fetchone()
-        return self._row_to_pending(row) if row else None
-
     def list_pending(self, org_ids: list[str] | None = None) -> list[PendingMessage]:
         """Открытые удержания, старейшие первыми (их нужно разбирать в
         первую очередь). org_ids — фильтр по организациям (для очереди
@@ -158,7 +147,7 @@ class ModerationStore:
     def resolve(self, hold_id: str) -> Message:
         """Закрывает удержание и отдаёт Message вызывающей стороне —
         ОДИНАКОВО для approve и reject. Что делать с сообщением дальше,
-        решает api/server.py: approve -> messages_store.mark_delivered(),
+        решает api/routes/moderation.py: approve -> messages_store.mark_delivered(),
         reject -> messages_store.mark_rejected(). Этот метод решения
         "одобрено/отклонено" не знает и не хранит."""
         with db.transaction() as conn:

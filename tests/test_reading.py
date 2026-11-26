@@ -73,9 +73,24 @@ def test_held_attachment_visible_to_officer_not_recipient(api, client, corp):
     pending = client.get("/moderation/pending", headers=corp["h_owner"]).json()["pending"][0]
     url = _attachment_url(pending["message"])
     assert client.get(url, headers=corp["h_ext"]).status_code == 404, "получатель не видит удержанное"
-    assert client.get(url, headers=corp["h_owner"]).status_code == 200, "officer видит для решения"
     assert client.get(url, headers=corp["h_emp"]).status_code == 200, "отправитель видит своё"
+    assert client.get(url, headers=corp["h_owner"]).status_code == 404, \
+        "транспорт не знает про модерацию — officer скачивает через /moderation"
     assert client.get(url, headers=corp["h_emp2"]).status_code == 404, "рядовой коллега — нет"
+
+    # Офицер — через модерацию (mimir_layer_separation_v1.md §7)
+    att_id = pending["message"]["attachments"][0]["attachment_id"]
+    mod_url = f"/moderation/{pending['hold_id']}/attachments/{att_id}"
+    r = client.get(mod_url, headers=corp["h_owner"])
+    assert r.status_code == 200 and r.content == b"PK.."
+    assert r.headers["content-disposition"].startswith("attachment;")
+    for who in ("h_emp", "h_emp2", "h_ext"):
+        assert client.get(mod_url, headers=corp[who]).status_code == 404, who
+    assert client.get(f"/moderation/{pending['hold_id']}/attachments/nope",
+                      headers=corp["h_owner"]).status_code == 404
+    # после решения удержание закрыто — через модерацию больше не открыть
+    client.post(f"/moderation/{pending['hold_id']}/approve", headers=corp["h_owner"])
+    assert client.get(mod_url, headers=corp["h_owner"]).status_code == 404
 
 
 def test_purged_attachment_gone(api, client, corp):

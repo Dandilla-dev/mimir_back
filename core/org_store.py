@@ -254,7 +254,7 @@ class OrgStore:
 
     def is_security_officer(self, user_id: str, org_id: str) -> bool:
         """Публичная проверка роли, без исключения — для гейтинга на
-        уровне API (см. api/server.py, /moderation/*), где отказ должен
+        уровне API (см. api/deps.py, /moderation/*), где отказ должен
         стать HTTP 403, а не внутренней ошибкой стора. В отличие от
         _require_security_officer() (используется для /orgs/* —
         решений по заявкам на членство) просто отвечает bool; логика

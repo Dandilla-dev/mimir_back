@@ -36,6 +36,7 @@ from api.schemas import (
     PendingModerationOut,
     message_to_out,
 )
+from api.routes.messages import ATTACHMENT_NOT_FOUND, attachment_response, load_attachment
 from core import db
 from core.auth_store import User
 from core.dlp_heuristics import ThreatLevel
@@ -73,6 +74,31 @@ def moderation_pending(current_user: User = Depends(get_current_user)):
             for p in pending
         ]
     )
+
+
+@router.get("/moderation/{hold_id}/attachments/{attachment_id}")
+def moderation_attachment(
+    hold_id: str, attachment_id: str, current_user: User = Depends(get_current_user),
+):
+    """Вложение удержанного сообщения — чтобы officer открыл документ в
+    исходном формате перед решением. Только НЕ изолированный officer
+    организации из удержания (снимок, [РЕШЕНИЕ 7]) и только пока удержание
+    открыто. Остальным — 404, как будто удержания нет.
+
+    Раньше это право жило в транспорте (/messages/.../attachments/...),
+    который ради него спрашивал модерацию; теперь транспорт про модерацию
+    не знает (mimir_layer_separation_v1.md §7)."""
+    not_found = HTTPException(status_code=404, detail=ATTACHMENT_NOT_FOUND)
+    try:
+        pending = moderation_store.get(hold_id)
+    except ModerationError as exc:
+        raise not_found from exc
+    try:
+        require_moderation_access(pending.org_id, current_user)
+    except HTTPException as exc:
+        raise not_found from exc
+    message, attachment = load_attachment(pending.message.message_id, attachment_id)
+    return attachment_response(attachment)
 
 
 def _resolve_hold(

@@ -53,7 +53,7 @@ def test_device_rule_ignores_incoming(api, client, corp):
 def test_failed_send_writes_nothing(api, corp, monkeypatch):
     """fail-closed: сбой исходящей проверки — в БД не остаётся ни
     сообщения, ни DLP-событий (одна транзакция)."""
-    import api.routes.messages as m
+    import core.dlp_gate as m
 
     def boom(*a, **k):
         raise RuntimeError("bridge down")

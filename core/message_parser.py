@@ -185,7 +185,7 @@ _DOCUMENT_EXTENSIONS = {
 }
 # Голосовые сообщения между пользователями (не путать с voice/*.py — это
 # отдельный, личный голосовой цикл Mimir-ассистента). Используется ТОЛЬКО
-# гейтингом изоляции в api/server.py (см. is_audio_attachment ниже) —
+# гейтингом изоляции в core/dlp_gate.py (см. is_audio_attachment ниже) —
 # DLP-классификация (AttachmentCategory) это множество не различает.
 _AUDIO_EXTENSIONS = {"mp3", "wav", "ogg", "m4a", "opus", "flac", "aac"}
 
@@ -286,7 +286,7 @@ def _extract_first_link_domain(text: str) -> str | None:
 
 def is_audio_attachment(filename: str) -> bool:
     """Публичная проверка — используется ТОЛЬКО гейтингом изоляции в
-    api/server.py (/messages/send), не DLP-классификацией событий
+    core/dlp_gate.py (проверка перед доставкой), не DLP-классификацией событий
     (та работает через AttachmentCategory в core/dlp_features.py,
     множество расширений там другое и не пересекается по смыслу)."""
     return _extension_of(filename) in _AUDIO_EXTENSIONS
@@ -296,7 +296,7 @@ def contains_link(text: str) -> bool:
     """Публичная проверка — есть ли в тексте http(s)-ссылка. Использует
     тот же _URL_PATTERN, что и основной парсер (has_external_link внутри
     parse_raw_message), но как отдельная функция: гейтингу изоляции в
-    api/server.py не нужен полный RawMessage/DLPEvent, только да/нет."""
+    core/dlp_gate.py не нужен полный RawMessage/DLPEvent, только да/нет."""
     return _URL_PATTERN.search(text) is not None
 
 

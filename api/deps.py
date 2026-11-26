@@ -19,7 +19,9 @@ from core.access_store import AccessStore
 from core.auth_store import AuthStore, User
 from core.config import get_settings
 from core.contacts_store import ContactsStore
+from core.delivery_gate import DeliveryGate
 from core.dlp_events_store import DLPEventsStore
+from core.dlp_gate import DLPGate
 from core.isolation_decisions_store import IsolationDecisionsStore
 from core.isolation_store import IsolationStore
 from core.messages_store import MessagesStore
@@ -44,6 +46,30 @@ watchlist_store = WatchlistStore()
 access_store = AccessStore()
 isolation_decisions_store = IsolationDecisionsStore()
 
+# Проверяющий перед доставкой (core/delivery_gate.py). Транспорт получает
+# его только через get_delivery_gate() и не знает, что это DLP. None —
+# мессенджер без DLP (DLP_ENABLED=false, Продукт 3).
+delivery_gate: DeliveryGate | None = (
+    DLPGate(
+        org_store=org_store,
+        auth_store=auth_store,
+        contacts_store=contacts_store,
+        watchlist_store=watchlist_store,
+        access_store=access_store,
+        isolation_store=isolation_store,
+        moderation_store=moderation_store,
+        dlp_events_store=dlp_events_store,
+    )
+    if settings.server.dlp_enabled
+    else None
+)
+
+
+def get_delivery_gate() -> DeliveryGate | None:
+    """FastAPI-зависимость для транспорта. Тесты подменяют её через
+    app.dependency_overrides (например, на None — проверка Продукта 3)."""
+    return delivery_gate
+
 
 def get_current_user(authorization: str | None = Header(default=None)) -> User:
     """Достаёт пользователя по заголовку Authorization: Bearer <token>."""
@@ -59,7 +85,7 @@ def get_current_user(authorization: str | None = Header(default=None)) -> User:
 
 def require_not_isolated(current_user: User) -> None:
     """Изолированный аккаунт теряет доступ не только к отправке файлов и
-    ссылок (api/routes/messages.py), но и ко всему уровня организации:
+    ссылок (core/dlp_gate.py), но и ко всему уровня организации:
     заявки на членство, DLP-базы (watchlist, whitelist ссылок, устройства,
     гранты), роли, модерация. Личные данные (контакты, свои сообщения,
     чат с Мимиром) не org-scoped и сюда не входят."""

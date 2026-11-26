@@ -31,7 +31,7 @@ core/moderation_decisions_store.py — журнал решений челове�
 каком основании решение принималось тогда.
 
 Граница слоя — как у остальных сторов: ничего не решает и не проверяет
-права (это api/server.py), только хранит. Записи неизменяемые — решение
+права (это api/routes/moderation.py), только хранит. Записи неизменяемые — решение
 не редактируется и не удаляется: в БД это закреплено триггером
 moderation_decisions_append_only (UPDATE/DELETE -> ошибка).
 
@@ -178,7 +178,7 @@ class ModerationDecisionsStore:
 
     def list_all(self, org_ids: list[str] | None = None) -> list[ModerationDecision]:
         """Все решения, новые первыми. org_ids — фильтр по организациям
-        (журнал конкретного officer'а, api/server.py); None — все."""
+        (журнал конкретного officer'а, api/routes/moderation.py); None — все."""
         query = f"SELECT {_D_COLS} FROM moderation_decisions"
         params: tuple = ()
         if org_ids is not None:
