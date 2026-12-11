@@ -238,7 +238,7 @@ class DLPEventsStore:
         after: tuple[float, str] | None = None,
     ) -> list[DLPEventRecord]:
         """Выгрузка для будущего датасета EventClassifier
-        (MIMIR_development_plan.md, неделя 7), хронологически.
+        (MIMIR_development_plan.md §3), хронологически.
 
         Курсорная пагинация: after = (recorded_at, record_id) последней
         записи предыдущей страницы — следующая страница начинается строго

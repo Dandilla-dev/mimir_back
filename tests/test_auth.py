@@ -2,6 +2,8 @@
 
 import hashlib
 
+import pytest
+
 from core import db
 from core.auth_store import AuthStore
 from tests.conftest import PASSWORD
@@ -23,8 +25,9 @@ def test_duplicate_email_case_insensitive(api, client):
     assert r.status_code == 400
 
 
-def test_password_min_length(client):
-    r = client.post("/auth/register", json={"email": "a@b.com", "password": "1234567"})
+@pytest.mark.parametrize("password", ["123", "1234567"])
+def test_password_min_length(client, password):
+    r = client.post("/auth/register", json={"email": "a@b.com", "password": password})
     assert r.status_code == 400
     assert "8" in r.json()["detail"]
 

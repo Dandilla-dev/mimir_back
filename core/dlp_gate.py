@@ -220,7 +220,7 @@ class DLPGate:
 
         # Событие исходящей проверки сохраняется В ЛЮБОМ СЛУЧАЕ, в том числе
         # для удержанного сообщения — это данные для будущего датасета
-        # (неделя 7 плана).
+        # (MIMIR_development_plan.md §3).
         if state.outgoing is not None:
             self._events.add_check(
                 message.message_id, state.outgoing.check, state.outgoing.classifications,

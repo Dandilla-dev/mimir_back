@@ -19,7 +19,9 @@ from core.org_store import Membership, Organization
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=4)
+    # Длину проверяет core/auth_store.py (MIN_PASSWORD_LENGTH) — одно
+    # правило и один ответ для регистрации и смены пароля.
+    password: str
     name: str = ""
 
 
