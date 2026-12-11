@@ -92,6 +92,32 @@ class MailConfig:
     smtp_starttls: bool = True
 
 
+MB = 1024 * 1024
+
+
+def _env_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return int(value)
+
+
+@dataclass
+class UploadLimits:
+    """Лимиты вложений в POST /messages/send (аудит, Б6). Превышение — 413,
+    сообщение не сохраняется. Значения — в .env, в мегабайтах."""
+    max_file_bytes: int = 25 * MB      # UPLOAD_MAX_FILE_MB — один файл
+    max_files: int = 10                # UPLOAD_MAX_FILES — файлов в сообщении
+    max_message_bytes: int = 50 * MB   # UPLOAD_MAX_MESSAGE_MB — все файлы сообщения вместе
+
+    @property
+    def max_request_bytes(self) -> int:
+        """Потолок всего тела запроса: файлы плюс 1 МБ на текст, поля формы
+        и разделители multipart. Starlette сам не пускает текстовое поле
+        больше 1 МБ, так что честный запрос в этот потолок укладывается."""
+        return self.max_message_bytes + MB
+
+
 @dataclass
 class Settings:
     claude: ClaudeConfig = field(default_factory=ClaudeConfig)
@@ -99,6 +125,7 @@ class Settings:
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     mail: MailConfig = field(default_factory=MailConfig)
+    uploads: UploadLimits = field(default_factory=UploadLimits)
 
     @classmethod
     def load(cls, path: Path = CONFIG_PATH) -> "Settings":
@@ -147,6 +174,11 @@ class Settings:
                 smtp_password=os.getenv("SMTP_PASSWORD") or None,
                 smtp_from=os.getenv("SMTP_FROM") or None,
                 smtp_starttls=_env_flag("SMTP_STARTTLS", MailConfig.smtp_starttls),
+            ),
+            uploads=UploadLimits(
+                max_file_bytes=_env_int("UPLOAD_MAX_FILE_MB", 25) * MB,
+                max_files=_env_int("UPLOAD_MAX_FILES", UploadLimits.max_files),
+                max_message_bytes=_env_int("UPLOAD_MAX_MESSAGE_MB", 50) * MB,
             ),
         )
 

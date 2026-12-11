@@ -143,7 +143,7 @@ DLP-событий о них не пишет.
 для доверенного не срабатывают «новый внешний» и «личная почта». Групповое
 сообщение с угрозой хотя бы по одному получателю удерживается целиком.
 
-- `POST /messages/send` — multipart/form-data: `recipient_ids` (повторяющееся поле), `text`, `files`, `device_id`. Исходящий THREAT → ответ `pending_moderation` и удержание до решения officer'а; входящий THREAT → сообщение доставляется, получатель-сотрудник изолируется
+- `POST /messages/send` — multipart/form-data: `recipient_ids` (повторяющееся поле), `text`, `files`, `device_id`. Вложения — не больше 10 файлов, 25 МБ на файл и 50 МБ на сообщение (`UPLOAD_MAX_*` в `.env`); превышение — 413, ничего не сохраняется. Исходящий THREAT → ответ `pending_moderation` и удержание до решения officer'а; входящий THREAT → сообщение доставляется, получатель-сотрудник изолируется
 - `GET /conversations` — список чатов с последним сообщением, свежие первыми
 - `GET /conversations/{conversation_key}/messages` — сообщения чата (и группового)
 - `GET /messages/history/{other_user_id}` — переписка 1-на-1

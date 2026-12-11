@@ -16,7 +16,8 @@ mimir_layer_separation_v1.md.
 
 /messages/send принимает multipart/form-data: вложения — настоящие файлы
 (UploadFile), recipient_ids — повторяющееся поле формы
-(recipient_ids=u2&recipient_ids=u3).
+(recipient_ids=u2&recipient_ids=u3). Размер вложений ограничен
+(UPLOAD_MAX_* в .env): превышение — 413, ничего не сохраняется.
 """
 
 from __future__ import annotations
@@ -27,13 +28,14 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from api.deps import get_current_user, get_delivery_gate, messages_store
+from api.deps import get_current_user, get_delivery_gate, messages_store, settings
 from api.schemas import (
     ConversationOut, ConversationsListResponse, MessageOut, MessagePendingModerationOut,
     MessagesListResponse, message_to_out,
 )
 from core import db
 from core.auth_store import User
+from core.config import MB
 from core.delivery_gate import DeliveryGate, GateAction, GateDecision
 from core.messages_store import Attachment, MessagesError, MessageStatus
 
@@ -49,16 +51,50 @@ async def send_message(
     current_user: User = Depends(get_current_user),
     gate: DeliveryGate | None = Depends(get_delivery_gate),
 ):
-    attachments = [
-        {"filename": f.filename, "content": await f.read()}
-        for f in files
-    ]
+    attachments = await _read_attachments(files)
 
     # Чтение файлов — асинхронное; всё остальное (запросы к БД) — в
     # отдельном потоке, чтобы не блокировать event loop на время запросов.
     return await run_in_threadpool(
         _send_message_sync, current_user, recipient_ids, text, attachments, device_id, gate,
     )
+
+
+READ_CHUNK = 64 * 1024
+
+
+def _too_large(detail: str) -> HTTPException:
+    return HTTPException(status_code=413, detail=detail)
+
+
+async def _read_attachments(files: list[UploadFile]) -> list[dict]:
+    """Читает вложения кусками и обрывает чтение на первом превышении
+    лимита (аудит, Б6): ни один файл не попадает в память целиком сверх
+    лимита, а при отказе ничего не сохраняется — до БД дело не доходит.
+    Общий потолок тела запроса держит api/upload_limit.py."""
+    limits = settings.uploads
+    if len(files) > limits.max_files:
+        raise _too_large(f"Не больше {limits.max_files} файлов в одном сообщении")
+
+    attachments: list[dict] = []
+    total = 0
+    for f in files:
+        chunks: list[bytes] = []
+        size = 0
+        while chunk := await f.read(READ_CHUNK):
+            size += len(chunk)
+            total += len(chunk)
+            if size > limits.max_file_bytes:
+                raise _too_large(
+                    f"Файл {f.filename!r} больше {limits.max_file_bytes // MB} МБ"
+                )
+            if total > limits.max_message_bytes:
+                raise _too_large(
+                    f"Вложения сообщения больше {limits.max_message_bytes // MB} МБ вместе"
+                )
+            chunks.append(chunk)
+        attachments.append({"filename": f.filename, "content": b"".join(chunks)})
+    return attachments
 
 
 def _send_message_sync(
