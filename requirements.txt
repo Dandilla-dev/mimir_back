@@ -17,8 +17,5 @@ psycopg-pool==3.2.4
 # Пароли
 bcrypt==4.2.0
 
-# Claude
-anthropic==0.34.2
-
 # WebSocket (используется через fastapi/uvicorn[standard], указан явно)
 websockets==13.1

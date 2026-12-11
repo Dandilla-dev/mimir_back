@@ -1,6 +1,6 @@
 """
-api/deps.py — общее для всех маршрутов: экземпляры сторов и Мимира (один
-набор на процесс), текущий пользователь по токену и проверки прав.
+api/deps.py — общее для всех маршрутов: экземпляры сторов (один набор на
+процесс), текущий пользователь по токену и проверки прав.
 
 Проверки прав собраны здесь, а не в каждом маршруте, чтобы правило
 "кто что может" было в одном месте:
@@ -29,7 +29,6 @@ from core.mailer import Mailer, make_mailer
 from core.isolation_decisions_store import IsolationDecisionsStore
 from core.isolation_store import IsolationStore
 from core.messages_store import MessagesStore
-from core.mimir import Mimir
 from core.offboarding import Offboarding
 from core.moderation_decisions_store import ModerationDecisionsStore
 from core.moderation_store import ModerationStore
@@ -38,7 +37,6 @@ from core.watchlist_store import WatchlistStore
 
 settings = get_settings()
 
-mimir = Mimir(settings=settings)
 auth_store = AuthStore()
 contacts_store = ContactsStore(auth_store)
 messages_store = MessagesStore()

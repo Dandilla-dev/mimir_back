@@ -3,8 +3,8 @@ core/config.py — настройки и переменные окружения
 
 Читает:
 - config.yaml  (общие, не секретные параметры)
-- .env         (секреты и то, что отличается между машинами: API-ключи,
-                DATABASE_URL, CORS_ORIGINS)
+- .env         (секреты и то, что отличается между машинами: DATABASE_URL,
+                SMTP, CORS_ORIGINS, лимиты вложений)
 """
 
 from __future__ import annotations
@@ -22,17 +22,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = BASE_DIR / "config.yaml"
 
 load_dotenv(BASE_DIR / ".env")
-
-
-@dataclass
-class ClaudeConfig:
-    model: str = "claude-sonnet-4-6"
-    max_tokens: int = 2048
-    temperature: float = 0.7
-    api_key: str | None = None
-    # Режим заглушки: не ходит в Claude API, отвечает канонными фразами.
-    # Включается автоматически, если нет ключа, либо явно через MOCK_CLAUDE=true в .env
-    mock: bool = False
 
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
@@ -103,7 +92,6 @@ class UploadLimits:
 
 @dataclass
 class Settings:
-    claude: ClaudeConfig = field(default_factory=ClaudeConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     mail: MailConfig = field(default_factory=MailConfig)
     uploads: UploadLimits = field(default_factory=UploadLimits)
@@ -115,17 +103,9 @@ class Settings:
             with open(path, "r", encoding="utf-8") as f:
                 raw = yaml.safe_load(f) or {}
 
-        claude_raw = raw.get("claude", {})
         server_raw = raw.get("server", {})
 
         return cls(
-            claude=ClaudeConfig(
-                model=claude_raw.get("model", ClaudeConfig.model),
-                max_tokens=claude_raw.get("max_tokens", ClaudeConfig.max_tokens),
-                temperature=claude_raw.get("temperature", ClaudeConfig.temperature),
-                api_key=os.getenv("ANTHROPIC_API_KEY"),
-                mock=os.getenv("MOCK_CLAUDE", "").lower() in ("1", "true", "yes"),
-            ),
             server=ServerConfig(
                 host=server_raw.get("host", ServerConfig.host),
                 port=server_raw.get("port", ServerConfig.port),

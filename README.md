@@ -63,8 +63,8 @@ api/
   server.py      — сборка приложения: жизненный цикл, CORS, подключение маршрутов
   deps.py        — экземпляры сторов, текущий пользователь, проверки прав
   schemas.py     — модели запросов/ответов
-  routes/        — маршруты по областям (auth, contacts, messages,
-                   moderation, orgs, org_dlp, assistant)
+  routes/        — маршруты по областям (auth, users, contacts, messages,
+                   moderation, orgs, org_dlp)
 core/
   db.py, migrate.py          — подключение к PostgreSQL, транзакции, миграции
   *_store.py                 — хранилища (по одному на сущность)
@@ -76,9 +76,7 @@ core/
   message_bridge.py,
   dlp_features.py,
   dlp_heuristics.py          — DLP: признаки сообщения и их классификация
-  mimir.py, router.py,
-  memory.py, config.py       — ассистент Мимир и настройки
-models/   — claude_adapter (Claude API)
+  config.py                  — настройки (config.yaml + .env)
 migrations/ — схема БД
 tests/      — автотесты (pytest)
 ```
@@ -184,10 +182,6 @@ DLP-событий о них не пишет.
 - `/orgs/{org_id}/counterparties` — доверенные контрагенты: `POST` `{"name", "contacts": [{"email", "name"}]}`, `GET`, `DELETE /{counterparty_id}` (вместе со всеми лицами); лица — `POST /{counterparty_id}/contacts` `{"email", "name"}`, `DELETE /{counterparty_id}/contacts/{contact_id}`. Доверие выдаётся точным адресам, не доменам; один адрес — одно действующее доверие в организации; действует только для аккаунта с подтверждённым email; список видит только officer
 
 Каждая группа: `POST` — добавить, `GET` — список, `DELETE .../{entry_id}` — убрать.
-
-**Ассистент Мимир.**
-- `POST /chat` `{"message"}` → `{"reply"}`; `POST /session/reset`
-- `WS /ws/chat` — потоковый чат; первым сообщением `{"token": "..."}`
 
 **Служебное.** `GET /health`
 

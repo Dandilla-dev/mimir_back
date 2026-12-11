@@ -1,8 +1,5 @@
 """Подтверждение email (аудит Б15, mimir_external_counterparty_v1.md §5)."""
 
-import pytest
-from starlette.websockets import WebSocketDisconnect
-
 from core import db
 
 
@@ -122,16 +119,6 @@ def test_unverified_account_does_not_exist_for_others(api, client):
     assert r.status_code == 400 and "не найдены" in r.json()["detail"], \
         "писать неподтверждённому нельзя — ответ как для несуществующего"
     assert client.get(f"/users/{ghost}", headers=h_anna).status_code == 404
-
-
-def test_unverified_cannot_open_chat_websocket(api, client):
-    _, h = api.register("anna@example.com", verify=False)
-    token = h["Authorization"].removeprefix("Bearer ")
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with client.websocket_connect("/ws/chat") as ws:
-            ws.send_json({"token": token})
-            ws.receive_json()
-    assert exc.value.code == 1008
 
 
 def test_send_failure_does_not_cancel_registration(client, monkeypatch, mailer):

@@ -17,18 +17,6 @@ from core.moderation_decisions_store import ReviewerConfidence
 from core.org_store import Membership, Organization
 # --------- Схемы запросов/ответов ---------
 
-# session_id не приходит от клиента: ключ памяти разговора с Мимиром =
-# user_id из токена (раньше клиент мог подставить чужой session_id и
-# прочитать/стереть чужой диалог).
-
-class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1)
-
-
-class ChatResponse(BaseModel):
-    reply: str
-
-
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=4)

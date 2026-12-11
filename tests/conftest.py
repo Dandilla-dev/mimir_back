@@ -27,7 +27,6 @@ TEST_DATABASE_URL = os.getenv(
 # первом подключении, core/config.py не перезаписывает уже заданные
 # переменные окружения значениями из .env.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ["MOCK_CLAUDE"] = "true"
 os.environ["BCRYPT_ROUNDS"] = "4"
 
 from fastapi.testclient import TestClient  # noqa: E402

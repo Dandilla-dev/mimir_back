@@ -32,13 +32,12 @@ FORBIDDEN_MODULES = (
     "core.dlp_", "core.message_bridge", "core.message_parser",
     "core.moderation", "core.isolation", "core.org_store",
     "core.watchlist_store", "core.access_store",
-    "core.mimir", "core.router", "core.memory", "models",
 )
 # То же через общий api/deps.py: экземпляры сторов других слоёв.
 FORBIDDEN_DEPS_NAMES = {
     "dlp_events_store", "moderation_store", "moderation_decisions_store",
     "isolation_store", "isolation_decisions_store", "org_store",
-    "watchlist_store", "access_store", "contacts_store", "mimir",
+    "watchlist_store", "access_store", "contacts_store",
     "require_hold_decision_access", "require_not_isolated", "require_officer_for_user",
     "require_security_officer", "officer_org_ids", "offboarding",
 }
