@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime
 
 import pytest
 from dotenv import load_dotenv
@@ -33,7 +34,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from api.deps import get_mailer  # noqa: E402
 from api.server import app  # noqa: E402
-from core import db  # noqa: E402
+from core import db, message_bridge  # noqa: E402
 from core.migrate import migrate  # noqa: E402
 
 PASSWORD = "password123"
@@ -75,6 +76,31 @@ def _clean_db():
         conn.execute(f"TRUNCATE {', '.join(tables)} CASCADE")
     fake_mailer.codes.clear()
     yield
+
+
+# Время DLP-события по умолчанию — будний день, полдень (аудит Б23).
+DLP_DEFAULT_TIME = datetime(2026, 12, 9, 12, 0)  # среда
+
+
+class DlpClock:
+    """Часы, по которым DLP считает время события (день недели, время
+    суток). Без фиксации тесты зависели бы от дня запуска: в выходной
+    правило «вложение в нерабочий день» удерживает сообщения, которые
+    тест ждёт доставленными. Время хранения сообщения (sent_at) не
+    меняется — подменяется только то, что видит DLP."""
+
+    def __init__(self):
+        self.now = DLP_DEFAULT_TIME
+
+    def set(self, moment: datetime) -> None:
+        self.now = moment
+
+
+@pytest.fixture(autouse=True)
+def dlp_clock(monkeypatch) -> DlpClock:
+    clock = DlpClock()
+    monkeypatch.setattr(message_bridge, "_to_datetime", lambda _sent_at: clock.now)
+    return clock
 
 
 @pytest.fixture(scope="session")
