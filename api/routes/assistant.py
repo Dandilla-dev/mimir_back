@@ -1,6 +1,6 @@
 """
-api/routes/assistant.py — разговор с Мимиром: /chat, /sensor-event,
-/session/reset и потоковый /ws/chat.
+api/routes/assistant.py — разговор с Мимиром: /chat, /session/reset и
+потоковый /ws/chat.
 
 Память разговора (core/memory.py) — в оперативной памяти процесса, в БД
 сознательно не переносится (требование не хранить переписку с ИИ на
@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from fastapi.concurrency import run_in_threadpool
 
 from api.deps import auth_store, get_current_user, mimir
-from api.schemas import ChatRequest, ChatResponse, SensorEventRequest, SensorEventResponse
+from api.schemas import ChatRequest, ChatResponse
 from core.auth_store import User
 
 logger = logging.getLogger("mimir.api")
@@ -32,21 +32,6 @@ async def chat(req: ChatRequest, current_user: User = Depends(get_current_user))
         logger.exception("Ошибка в /chat")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return ChatResponse(reply=reply)
-
-
-@router.post("/sensor-event", response_model=SensorEventResponse)
-async def sensor_event(req: SensorEventRequest, current_user: User = Depends(get_current_user)):
-    try:
-        result = await mimir.handle_sensor_event(current_user.user_id, req.features)
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Ошибка в /sensor-event")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-    return SensorEventResponse(
-        source=result.source,
-        text=result.text,
-        event_class=result.event_class.value if result.event_class else None,
-        confidence=result.confidence,
-    )
 
 
 @router.post("/session/reset")

@@ -37,8 +37,8 @@ DLPCheck при этом остаётся внутренним user_id — эт�
 
 Дальше результата (list[DLPEvent]) этот модуль не идёт — кодирование в
 вектор признаков (core/dlp_features.encode_event) и классификация
-(core/dlp_heuristics.classify(), сейчас; models/local_model.EventClassifier
-на обученных весах — позже) происходят в core/dlp_gate.py, результат уходит
+(core/dlp_heuristics.classify(), сейчас; обученная модель — позже)
+происходят в core/dlp_gate.py, результат уходит
 в core/dlp_events_store.py. Задача моста — только правильно решить,
 "проверять или нет" и в каком направлении, собрать ParserLookups из всех
 источников, которые сейчас подключены (contacts_store, watchlist_store,

@@ -29,17 +29,6 @@ class ChatResponse(BaseModel):
     reply: str
 
 
-class SensorEventRequest(BaseModel):
-    features: list[float]
-
-
-class SensorEventResponse(BaseModel):
-    source: str
-    text: str
-    event_class: str | None = None
-    confidence: float | None = None
-
-
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=4)

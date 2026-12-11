@@ -38,7 +38,7 @@ from core.watchlist_store import WatchlistStore
 
 settings = get_settings()
 
-mimir = Mimir(settings=settings, load_local_model=settings.server.load_local_model)
+mimir = Mimir(settings=settings)
 auth_store = AuthStore()
 contacts_store = ContactsStore(auth_store)
 messages_store = MessagesStore()

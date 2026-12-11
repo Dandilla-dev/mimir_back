@@ -28,7 +28,6 @@ TEST_DATABASE_URL = os.getenv(
 # переменные окружения значениями из .env.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["MOCK_CLAUDE"] = "true"
-os.environ["LOAD_LOCAL_MODEL"] = "false"
 os.environ["BCRYPT_ROUNDS"] = "4"
 
 from fastapi.testclient import TestClient  # noqa: E402

@@ -217,8 +217,7 @@ _IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "gif", "bmp", "webp", "svg"}
 _DOCUMENT_EXTENSIONS = {
     "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "txt", "rtf", "odt", "csv",
 }
-# Голосовые сообщения между пользователями (не путать с voice/*.py — это
-# отдельный, личный голосовой цикл Mimir-ассистента). Используется ТОЛЬКО
+# Голосовые сообщения между пользователями. Используется ТОЛЬКО
 # гейтингом изоляции в core/dlp_gate.py (см. is_audio_attachment ниже) —
 # DLP-классификация (AttachmentCategory) это множество не различает.
 _AUDIO_EXTENSIONS = {"mp3", "wav", "ogg", "m4a", "opus", "flac", "aac"}

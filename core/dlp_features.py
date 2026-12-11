@@ -1,6 +1,7 @@
 """
 core/dlp_features.py — кодировщик "сырое DLP-событие" -> вектор признаков
-для EventClassifier.
+для будущей модели EventClassifier (ещё не написана: сейчас классифицирует
+эвристика core/dlp_heuristics.py, вектор пишется в датасет).
 
 Реализует схему из mimir_dlp_features_encoding_v1.md (блоки 1, 2, 3, 5, 6).
 Итоговый вектор — 24 числа, порядок клеток зафиксирован в FEATURE_ORDER.
@@ -152,7 +153,7 @@ def _one_hot_category(category: AttachmentCategory) -> tuple[float, float, float
 
 
 # Порядок клеток итогового вектора — фиксирован. Менять только синхронно
-# с EventClassifier.input_dim и mimir_dlp_features_encoding_v1.md.
+# с mimir_dlp_features_encoding_v1.md (и входом будущей модели).
 FEATURE_ORDER: tuple[str, ...] = (
     # Блок 1 (5)
     "direction",

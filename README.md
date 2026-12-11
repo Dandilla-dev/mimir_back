@@ -15,11 +15,6 @@ pip install -r requirements-dev.txt    # + автотесты (для разра
 cp .env.example .env                   # и заполнить, см. комментарии внутри
 ```
 
-Дополнительно, только если нужно:
-`requirements-ml.txt` — локальная нейросеть (PyTorch, ~2 ГБ; включается
-`LOAD_LOCAL_MODEL=true`), `requirements-voice.txt` — голосовой модуль
-(API его не использует).
-
 ## База данных
 
 PostgreSQL 16 в Docker, схема — файлы `migrations/NNN_*.sql`.
@@ -83,8 +78,7 @@ core/
   dlp_heuristics.py          — DLP: признаки сообщения и их классификация
   mimir.py, router.py,
   memory.py, config.py       — ассистент Мимир и настройки
-models/   — claude_adapter (Claude API), local_model (PyTorch-классификатор)
-voice/    — голосовой модуль (не подключён к API)
+models/   — claude_adapter (Claude API)
 migrations/ — схема БД
 tests/      — автотесты (pytest)
 ```
@@ -193,7 +187,6 @@ DLP-событий о них не пишет.
 
 **Ассистент Мимир.**
 - `POST /chat` `{"message"}` → `{"reply"}`; `POST /session/reset`
-- `POST /sensor-event` `{"features": [...]}` — классификация (нужна локальная сеть)
 - `WS /ws/chat` — потоковый чат; первым сообщением `{"token": "..."}`
 
 **Служебное.** `GET /health`
