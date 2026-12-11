@@ -7,7 +7,9 @@ api/deps.py — общее для всех маршрутов: экземпля�
 - require_not_isolated      — изолированный аккаунт не трогает данные организации;
 - require_security_officer  — officer этой организации (и не изолирован);
 - require_officer_for_user  — officer организации, где состоит этот пользователь;
-- require_moderation_access — officer организации из удержания (снимок, [РЕШЕНИЕ 7]);
+- require_hold_decision_access — кто разбирает удержание: организация из
+  удержания (снимок, [РЕШЕНИЕ 7]); не отправитель; офицер; для
+  привилегированного отправителя — и владелец или заместитель (аудит Б16);
 - require_owner_or_deputy   — владелец или его заместитель (роли, миграция 002).
 """
 
@@ -161,26 +163,56 @@ def require_officer_for_user(target_user_id: str, current_user: User) -> None:
         )
 
 
-def require_moderation_access(org_id: str, current_user: User) -> None:
-    """Право модерировать hold принадлежит НЕ изолированному
-    security_officer организации из hold.org_id — снимка организации
-    отправителя на момент поступления сообщения ([РЕШЕНИЕ 7],
-    mimir_db_migration_contract.md), а не его текущего членства: если
-    отправителя исключили или перевели, пока сообщение ждёт решения,
-    разбирает всё равно officer той организации."""
-    if isolation_store.is_isolated(current_user.user_id):
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                "Аккаунт изолирован — officer-права недоступны, пока другой "
-                "security_officer этой организации не снимет изоляцию"
-            ),
+OWN_HOLD_DETAIL = (
+    "Своё удержанное сообщение разбирает не отправитель: другой security_officer, "
+    "владелец или заместитель организации"
+)
+
+
+def hold_decision_denial(org_id: str, sender_id: str, current_user: User) -> str | None:
+    """Может ли current_user разобрать удержание (approve/reject, открыть
+    вложение). None — может; иначе — текст отказа.
+
+    Правило «никто не решает о себе» (аудит Б16, модель угроз §4.3):
+    1. Отправитель своё удержанное сообщение не разбирает — какая бы роль
+       у него ни была. Иначе офицер (а создатель организации по умолчанию
+       офицер) одобрил бы собственную утечку.
+    2. Изолированный аккаунт ничего не разбирает.
+    3. Разбирает любой другой security_officer организации из удержания
+       (снимок, [РЕШЕНИЕ 7]).
+    4. Удержанное сообщение привилегированного отправителя — офицера,
+       владельца или заместителя — может разобрать и владелец или
+       заместитель, даже если сам не офицер: это случай «единственный
+       офицер отправил сам».
+    Если подходящего человека нет (единственный офицер — он же владелец,
+    заместителя нет), сообщение остаётся удержанным, пока не назначат
+    второго офицера или заместителя. Это сознательно: лучше подождать,
+    чем пропустить."""
+    user_id = current_user.user_id
+    if user_id == sender_id:
+        return OWN_HOLD_DETAIL
+    if isolation_store.is_isolated(user_id):
+        return (
+            "Аккаунт изолирован — officer-права недоступны, пока другой "
+            "security_officer этой организации не снимет изоляцию"
         )
-    if not org_store.is_security_officer(current_user.user_id, org_id):
-        raise HTTPException(
-            status_code=403,
-            detail="Только security_officer организации отправителя может это сделать",
-        )
+    if org_store.is_security_officer(user_id, org_id):
+        return None
+    sender_is_privileged = (
+        org_store.is_security_officer(sender_id, org_id)
+        or org_store.is_owner_or_deputy(sender_id, org_id)
+    )
+    if sender_is_privileged and org_store.is_owner_or_deputy(user_id, org_id):
+        return None
+    return "Только security_officer организации отправителя может это сделать"
+
+
+def require_hold_decision_access(org_id: str, sender_id: str, current_user: User) -> None:
+    """403, если current_user не может разобрать это удержание
+    (hold_decision_denial)."""
+    denial = hold_decision_denial(org_id, sender_id, current_user)
+    if denial is not None:
+        raise HTTPException(status_code=403, detail=denial)
 
 
 def officer_org_ids(current_user: User) -> list[str]:

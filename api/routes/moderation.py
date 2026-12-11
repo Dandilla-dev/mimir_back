@@ -16,7 +16,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from api.deps import (
     auth_store, dlp_events_store, get_current_user, isolation_decisions_store,
     isolation_store, messages_store, moderation_decisions_store, moderation_store,
-    officer_org_ids, org_store, require_moderation_access, require_not_isolated,
+    hold_decision_denial, officer_org_ids, org_store, require_hold_decision_access,
+    require_not_isolated,
     require_officer_for_user,
 )
 from api.schemas import (
@@ -57,12 +58,20 @@ def moderation_pending(current_user: User = Depends(get_current_user)):
     каждый требует решения человека по отдельности, не пачкой. Сюда
     попадает и THREAT, полученный эскалацией ANOMALY-сигналов."""
     require_not_isolated(current_user)
-    # Видна только очередь ТЕХ организаций, где current_user —
-    # security_officer (см. require_moderation_access) — не глобальная
-    # очередь всей системы вне зависимости от того, кто спрашивает.
-    # Фильтр — по hold.org_id (снимок, [РЕШЕНИЕ 7]), не по текущему
-    # членству отправителя.
-    pending = moderation_store.list_pending(org_ids=officer_org_ids(current_user))
+    # Очередь — только своей организации (у пользователя не больше одного
+    # активного членства) и только те удержания, которые current_user
+    # вправе разобрать (api/deps.hold_decision_denial): своё удержанное
+    # сообщение отправитель в очереди не видит; владелец/заместитель видят
+    # удержанные сообщения привилегированных отправителей. Фильтр — по
+    # hold.org_id (снимок, [РЕШЕНИЕ 7]), не по текущему членству отправителя.
+    membership = org_store.get_active_membership(current_user.user_id)
+    candidates = (
+        moderation_store.list_pending(org_ids=[membership.org_id]) if membership else []
+    )
+    pending = [
+        p for p in candidates
+        if hold_decision_denial(p.org_id, p.message.sender_id, current_user) is None
+    ]
     return ModerationQueueResponse(
         pending=[
             PendingModerationOut(
@@ -81,9 +90,11 @@ def moderation_attachment(
     hold_id: str, attachment_id: str, current_user: User = Depends(get_current_user),
 ):
     """Вложение удержанного сообщения — чтобы officer открыл документ в
-    исходном формате перед решением. Только НЕ изолированный officer
-    организации из удержания (снимок, [РЕШЕНИЕ 7]) и только пока удержание
-    открыто. Остальным — 404, как будто удержания нет.
+    исходном формате перед решением. Только тот, кто вправе разобрать это
+    удержание (api/deps.hold_decision_denial: не отправитель, не
+    изолирован, офицер организации из удержания или — для
+    привилегированного отправителя — владелец/заместитель), и только пока
+    удержание открыто. Остальным — 404, как будто удержания нет.
 
     Раньше это право жило в транспорте (/messages/.../attachments/...),
     который ради него спрашивал модерацию; теперь транспорт про модерацию
@@ -94,7 +105,7 @@ def moderation_attachment(
     except ModerationError as exc:
         raise not_found from exc
     try:
-        require_moderation_access(pending.org_id, current_user)
+        require_hold_decision_access(pending.org_id, pending.message.sender_id, current_user)
     except HTTPException as exc:
         raise not_found from exc
     message, attachment = load_attachment(pending.message.message_id, attachment_id)
@@ -123,7 +134,7 @@ def _resolve_hold(
             pending = moderation_store.get(hold_id)  # сперва право, потом resolve
         except ModerationError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        require_moderation_access(pending.org_id, current_user)
+        require_hold_decision_access(pending.org_id, pending.message.sender_id, current_user)
         try:
             message = moderation_store.resolve(hold_id)
         except ModerationError as exc:
@@ -209,7 +220,7 @@ def anomaly_summary(current_user: User = Depends(get_current_user)):
 
     Видна только та часть сводки, что относится к организациям, где
     current_user — security_officer (тот же принцип гейтинга, что и
-    /moderation/*, см. require_moderation_access) — офицер одной
+    /moderation/*, см. api/deps.require_security_officer) — офицер одной
     компании не должен видеть нарушителей другой.
 
     user_id резолвится в email/имя через auth_store.user_by_id() — тот

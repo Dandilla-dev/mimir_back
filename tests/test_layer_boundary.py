@@ -39,7 +39,7 @@ FORBIDDEN_DEPS_NAMES = {
     "dlp_events_store", "moderation_store", "moderation_decisions_store",
     "isolation_store", "isolation_decisions_store", "org_store",
     "watchlist_store", "access_store", "contacts_store", "mimir",
-    "require_moderation_access", "require_not_isolated", "require_officer_for_user",
+    "require_hold_decision_access", "require_not_isolated", "require_officer_for_user",
     "require_security_officer", "officer_org_ids",
 }
 

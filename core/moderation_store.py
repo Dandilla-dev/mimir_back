@@ -19,7 +19,7 @@ THREAT (это дело core/dlp_heuristics.py) и не доставляет с�
 только messages_store.Message и текстовые причины, полученные готовыми.
 
 РОЛИ: право approve/reject проверяется в api/routes/moderation.py
-(api/deps.require_moderation_access — security_officer организации из
+(api/deps.require_hold_decision_access — security_officer организации из
 PendingMessage.org_id), не здесь. Решение человека этот стор тоже не
 хранит — resolve() только закрывает удержание; кто/когда/что решил
 записывается в core/moderation_decisions_store.py.
