@@ -3,13 +3,14 @@
 # requirements-voice.txt: сервер работает без них.
 
 # Ядро / API
-fastapi==0.115.0
+fastapi==0.167.0
+starlette==1.10.0  # приходит с fastapi; зафиксирован явно — разбирает каждый запрос (аудит, Б17)
 uvicorn[standard]==0.30.6
 pydantic==2.9.2
-python-dotenv==1.0.1
+python-dotenv==1.2.4
 PyYAML==6.0.2
 email-validator==2.2.0
-python-multipart==0.0.9  # нужен FastAPI для Form/File в /messages/send (multipart/form-data)
+python-multipart==0.0.34  # нужен FastAPI для Form/File в /messages/send (multipart/form-data)
 
 # База данных (PostgreSQL, синхронный драйвер — mimir_architecture_v2.md §9.7)
 psycopg[binary]==3.2.3
