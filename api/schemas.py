@@ -256,6 +256,20 @@ class MembershipsListResponse(BaseModel):
     memberships: list[MembershipOut]
 
 
+class RemovalOut(BaseModel):
+    removal_id: str
+    user_id: str
+    org_id: str
+    removed_by: str
+    self_initiated: bool
+    removed_at: float
+    erase_after: float  # после этого момента данные стираются, вернуть нельзя
+
+
+class RemovalsListResponse(BaseModel):
+    removals: list[RemovalOut]
+
+
 class AddDomainRequest(BaseModel):
     domain: str = Field(..., min_length=1)
     reason: str = ""
@@ -410,3 +424,15 @@ def org_to_out(org: Organization) -> OrgOut:
 
 def membership_to_out(membership: Membership) -> MembershipOut:
     return MembershipOut(**membership.to_public_dict())
+
+
+def removal_to_out(removal) -> RemovalOut:
+    return RemovalOut(
+        removal_id=removal.removal_id,
+        user_id=removal.user_id,
+        org_id=removal.org_id,
+        removed_by=removal.removed_by,
+        self_initiated=removal.self_initiated,
+        removed_at=removal.removed_at,
+        erase_after=removal.erase_after,
+    )

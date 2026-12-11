@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.deps import auth_store, messages_store, settings
+from api.deps import auth_store, messages_store, offboarding, settings
 from api.upload_limit import UploadLimitMiddleware
 from api.routes import assistant, auth, contacts, messages, moderation, org_dlp, orgs, users
 from core import db
@@ -30,7 +30,8 @@ logger = logging.getLogger("mimir.api")
 
 # Как часто фоновая задача убирает просроченное: содержимое сообщений,
 # отклонённых модерацией больше суток назад ([РЕШЕНИЕ 10]), просроченные
-# сессии и старые записи попыток входа.
+# сессии, старые записи попыток входа и аккаунты исключённых, чей 7-дневный
+# срок вышел (core/offboarding.py, Б19).
 PURGE_INTERVAL_SECONDS = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
 
 
@@ -43,6 +44,7 @@ async def _purge_loop() -> None:
             messages_store.purge_rejected_content,
             auth_store.purge_expired_sessions,
             auth_store.purge_old_login_attempts,
+            offboarding.erase_due,
         ):
             try:
                 await asyncio.to_thread(job)

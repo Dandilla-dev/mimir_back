@@ -40,7 +40,7 @@ FORBIDDEN_DEPS_NAMES = {
     "isolation_store", "isolation_decisions_store", "org_store",
     "watchlist_store", "access_store", "contacts_store", "mimir",
     "require_hold_decision_access", "require_not_isolated", "require_officer_for_user",
-    "require_security_officer", "officer_org_ids",
+    "require_security_officer", "officer_org_ids", "offboarding",
 }
 
 

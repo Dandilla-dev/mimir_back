@@ -30,6 +30,7 @@ from core.isolation_decisions_store import IsolationDecisionsStore
 from core.isolation_store import IsolationStore
 from core.messages_store import MessagesStore
 from core.mimir import Mimir
+from core.offboarding import Offboarding
 from core.moderation_decisions_store import ModerationDecisionsStore
 from core.moderation_store import ModerationStore
 from core.org_store import OrgStore
@@ -50,6 +51,10 @@ watchlist_store = WatchlistStore()
 access_store = AccessStore()
 isolation_decisions_store = IsolationDecisionsStore()
 counterparties_store = CounterpartiesStore()
+offboarding = Offboarding(
+    org_store, auth_store, isolation_store, messages_store, moderation_store,
+    contacts_store, access_store,
+)
 mailer: Mailer = make_mailer(settings.mail)
 
 # Проверяющий перед доставкой (core/delivery_gate.py). Транспорт получает

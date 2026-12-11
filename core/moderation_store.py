@@ -144,6 +144,20 @@ class ModerationStore:
             rows = conn.execute(query + " ORDER BY held_at", params).fetchall()
         return [self._row_to_pending(r) for r in rows]
 
+    def close_for_messages(self, message_ids: list[str]) -> int:
+        """Закрывает открытые удержания этих сообщений без решения —
+        переписка исключённого стирается (core/offboarding.py, Б19).
+        Журнал решений не пополняется: решения не было."""
+        if not message_ids:
+            return 0
+        with db.transaction() as conn:
+            cur = conn.execute(
+                "UPDATE moderation_holds SET resolved_at = now() "
+                "WHERE message_id = ANY(%s) AND resolved_at IS NULL",
+                (message_ids,),
+            )
+            return cur.rowcount
+
     def resolve(self, hold_id: str) -> Message:
         """Закрывает удержание и отдаёт Message вызывающей стороне —
         ОДИНАКОВО для approve и reject. Что делать с сообщением дальше,

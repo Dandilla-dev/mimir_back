@@ -110,6 +110,10 @@ class User:
     created_at: float = field(default_factory=time.time)
     # Когда подтверждён email; None — не подтверждён (миграция 005).
     email_verified_at: float | None = None
+    # Миграция 008 (Б19): вход закрыт — исключён из организации и ждёт
+    # стирания; erased_at — аккаунт стёрт (email, имя, пароль удалены).
+    login_disabled_at: float | None = None
+    erased_at: float | None = None
 
     @property
     def email_verified(self) -> bool:
@@ -156,10 +160,23 @@ def _row_to_user(row: dict) -> User:
         salt=row["salt"],
         created_at=db.from_db_time(row["created_at"]),
         email_verified_at=db.from_db_time(row["email_verified_at"]),
+        login_disabled_at=db.from_db_time(row["login_disabled_at"]),
+        erased_at=db.from_db_time(row["erased_at"]),
     )
 
 
-_USER_COLUMNS = "user_id, email, name, password_hash, salt, created_at, email_verified_at"
+_USER_COLUMNS = (
+    "user_id, email, name, password_hash, salt, created_at, email_verified_at, "
+    "login_disabled_at, erased_at"
+)
+
+LOGIN_DISABLED_DETAIL = "Доступ к аккаунту закрыт: вы больше не состоите в организации"
+
+
+def erased_email(user_id: str) -> str:
+    """Email стёртого аккаунта: уникальный, проходит CHECK формата и не
+    может принадлежать живому человеку (домен .invalid зарезервирован)."""
+    return f"erased-{user_id}@erased.invalid"
 
 
 class AuthStore:
@@ -198,12 +215,16 @@ class AuthStore:
         email = email.strip().lower()
         self._check_throttle(email, ip)
         user = self._user_by_email(email)
-        if user is None or not _password_matches(user, password):
+        if user is None or user.erased_at is not None or not _password_matches(user, password):
             self._record_attempt(email, ip, succeeded=False)
             # Намеренно одна и та же ошибка для "нет юзера" и "неверный пароль",
             # чтобы не палить, какие email зарегистрированы.
             raise AuthError("Неверный email или пароль")
         self._record_attempt(email, ip, succeeded=True)
+        # Только после верного пароля: посторонний не узнает, что аккаунт
+        # существует и закрыт.
+        if user.login_disabled_at is not None:
+            raise AuthError(LOGIN_DISABLED_DETAIL)
 
         token = secrets.token_urlsafe(24)
         with db.transaction() as conn:
@@ -228,7 +249,8 @@ class AuthStore:
             row = conn.execute(
                 f"SELECT {', '.join('u.' + c for c in _USER_COLUMNS.split(', '))} "
                 "FROM sessions s JOIN users u ON u.user_id = s.user_id "
-                "WHERE s.token_hash = %s AND (s.expires_at IS NULL OR s.expires_at > now())",
+                "WHERE s.token_hash = %s AND (s.expires_at IS NULL OR s.expires_at > now()) "
+                "AND u.login_disabled_at IS NULL AND u.erased_at IS NULL",
                 (_token_hash(token),),
             ).fetchone()
         return _row_to_user(row) if row else None
@@ -422,10 +444,53 @@ class AuthStore:
             logger.info("Удалено просроченных сессий: %d", count)
         return count
 
+    # --------- Исключение из организации и стирание (Б19) ---------
+
+    def disable_login(self, user_id: str) -> int:
+        """Закрывает вход и завершает все сессии. Возвращает число
+        завершённых сессий. Вызывается из core/offboarding.py в общей
+        транзакции исключения."""
+        with db.transaction() as conn:
+            conn.execute(
+                "UPDATE users SET login_disabled_at = now() "
+                "WHERE user_id = %s AND login_disabled_at IS NULL",
+                (user_id,),
+            )
+            cur = conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            return cur.rowcount
+
+    def enable_login(self, user_id: str) -> None:
+        """Отмена исключения: вход снова открыт (сессии не возвращаются —
+        нужно войти заново)."""
+        with db.transaction() as conn:
+            conn.execute(
+                "UPDATE users SET login_disabled_at = NULL WHERE user_id = %s AND erased_at IS NULL",
+                (user_id,),
+            )
+
+    def erase_account(self, user_id: str) -> None:
+        """Стирает данные аккаунта: email, имя, пароль, сессии, коды
+        подтверждения, попытки входа. Строка users остаётся — на неё
+        ссылаются журналы, которые не трогаются (миграция 008)."""
+        with db.transaction() as conn:
+            row = conn.execute(
+                "SELECT email FROM users WHERE user_id = %s AND erased_at IS NULL", (user_id,),
+            ).fetchone()
+            if row is None:
+                return
+            conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            conn.execute("DELETE FROM email_verification_codes WHERE user_id = %s", (user_id,))
+            conn.execute("DELETE FROM login_attempts WHERE email = %s", (row["email"],))
+            conn.execute(
+                "UPDATE users SET email = %s, name = '', password_hash = '', salt = NULL, "
+                "email_verified_at = NULL, erased_at = now() WHERE user_id = %s",
+                (erased_email(user_id), user_id),
+            )
+
     def all_users(self) -> list[User]:
         """Для отладки/тестов — список всех зарегистрированных пользователей."""
         with db.transaction() as conn:
             rows = conn.execute(
-                f"SELECT {_USER_COLUMNS} FROM users ORDER BY created_at"
+                f"SELECT {_USER_COLUMNS} FROM users WHERE erased_at IS NULL ORDER BY created_at"
             ).fetchall()
         return [_row_to_user(r) for r in rows]

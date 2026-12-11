@@ -180,7 +180,7 @@ class MessagesStore:
         with db.transaction() as conn:
             rows = conn.execute(
                 "SELECT user_id FROM users WHERE user_id = ANY(%s) "
-                "AND email_verified_at IS NOT NULL",
+                "AND email_verified_at IS NOT NULL AND erased_at IS NULL",
                 (recipient_ids,),
             ).fetchall()
         missing = set(recipient_ids) - {r["user_id"] for r in rows}
@@ -303,6 +303,48 @@ class MessagesStore:
             logger.info("Стёрто содержимое %d отклонённых сообщений", len(ids))
         return len(ids)
 
+    # --------- Стирание переписки исключённого (миграция 008, Б19) ---------
+
+    def correspondence_ids(self, user_id: str) -> list[str]:
+        """Все сообщения, где user_id — отправитель или получатель, в любом
+        статусе, ещё не стёртые."""
+        with db.transaction() as conn:
+            rows = conn.execute(
+                "SELECT m.message_id FROM messages m "
+                "WHERE m.content_purged_at IS NULL AND (m.sender_id = %(u)s OR EXISTS ("
+                "  SELECT 1 FROM message_recipients r "
+                "  WHERE r.message_id = m.message_id AND r.recipient_id = %(u)s))",
+                {"u": user_id},
+            ).fetchall()
+        return [r["message_id"] for r in rows]
+
+    def erase(self, message_ids: list[str]) -> int:
+        """Стирает текст и вложения сообщений у всех участников. Удержанные
+        (ещё не разобранные) становятся отклонёнными: доставлять стёртое
+        нечего. Остаются метаданные, получатели, sha256 текста и вложений,
+        размеры — на них ссылаются журналы. Стёртое доставленное
+        сообщение из переписки пропадает (чтение фильтрует
+        content_purged_at IS NULL)."""
+        if not message_ids:
+            return 0
+        with db.transaction() as conn:
+            conn.execute(
+                "UPDATE messages SET status = 'rejected', rejected_at = now() "
+                "WHERE message_id = ANY(%s) AND status = 'pending_moderation'",
+                (message_ids,),
+            )
+            erased = conn.execute(
+                "UPDATE messages SET text = NULL, content_purged_at = now() "
+                "WHERE message_id = ANY(%s) AND content_purged_at IS NULL RETURNING message_id",
+                (message_ids,),
+            ).fetchall()
+            conn.execute(
+                "UPDATE attachments SET content = NULL, storage_uri = NULL, purged_at = now() "
+                "WHERE message_id = ANY(%s) AND purged_at IS NULL",
+                (message_ids,),
+            )
+        return len(erased)
+
     # --------- Чтение ---------
 
     def get_message(self, message_id: str, with_content: bool = False) -> Message:
@@ -356,7 +398,7 @@ class MessagesStore:
         более старой страницы, None — старее ничего нет."""
         query = (
             f"SELECT {', '.join('m.' + c for c in _MSG_COLS.split(', '))} FROM messages m "
-            f"WHERE m.status = 'delivered' AND {where}"
+            f"WHERE m.status = 'delivered' AND m.content_purged_at IS NULL AND {where}"
         )
         params = dict(params)
         if before is not None:
@@ -399,7 +441,8 @@ class MessagesStore:
                 WITH mine AS (
                     SELECT m.message_id, m.conversation_key, m.sender_id, m.text, m.sent_at
                     FROM messages m
-                    WHERE m.status = 'delivered' AND (m.sender_id = %(me)s OR EXISTS (
+                    WHERE m.status = 'delivered' AND m.content_purged_at IS NULL
+                      AND (m.sender_id = %(me)s OR EXISTS (
                         SELECT 1 FROM message_recipients r
                         WHERE r.message_id = m.message_id AND r.recipient_id = %(me)s))
                 ),

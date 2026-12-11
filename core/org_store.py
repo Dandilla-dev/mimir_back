@@ -71,10 +71,15 @@ class OrgError(Exception):
     """Ошибка операций с организациями/членством (не найдено, нет прав и т.д.)."""
 
 
+class OrgForbidden(OrgError):
+    """Нет прав на действие (api/ отвечает 403, а не 400)."""
+
+
 class MembershipStatus(str, Enum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+    REMOVED = "removed"  # исключён или вышел сам (миграция 008, Б19)
 
 
 class MembershipRole(str, Enum):
@@ -115,6 +120,52 @@ class Membership:
             "decided_by": self.decided_by,
             "decided_at": self.decided_at,
         }
+
+
+@dataclass
+class Removal:
+    """Исключение из организации (или выход). Пока открыто (не отменено и
+    не стёрто), вход у человека закрыт; после erase_after его аккаунт и
+    переписка стираются (core/offboarding.py)."""
+    removal_id: str
+    membership_id: str
+    user_id: str
+    org_id: str
+    role_at_removal: MembershipRole
+    was_deputy: bool
+    removed_by: str
+    removed_at: float
+    erase_after: float
+    restored_at: float | None = None
+    restored_by: str | None = None
+    erased_at: float | None = None
+
+    @property
+    def self_initiated(self) -> bool:
+        return self.removed_by == self.user_id
+
+
+_R_COLS = (
+    "removal_id, membership_id, user_id, org_id, role_at_removal, was_deputy, "
+    "removed_by, removed_at, erase_after, restored_at, restored_by, erased_at"
+)
+
+
+def _row_to_removal(row: dict) -> Removal:
+    return Removal(
+        removal_id=row["removal_id"],
+        membership_id=row["membership_id"],
+        user_id=row["user_id"],
+        org_id=row["org_id"],
+        role_at_removal=MembershipRole(row["role_at_removal"]),
+        was_deputy=row["was_deputy"],
+        removed_by=row["removed_by"],
+        removed_at=db.from_db_time(row["removed_at"]),
+        erase_after=db.from_db_time(row["erase_after"]),
+        restored_at=db.from_db_time(row["restored_at"]),
+        restored_by=row["restored_by"],
+        erased_at=db.from_db_time(row["erased_at"]),
+    )
 
 
 def _row_to_org(row: dict) -> Organization:
@@ -452,6 +503,158 @@ class OrgStore:
         if row is None:
             raise OrgError("Заявка/членство не найдено")
         return _row_to_membership(row)
+
+    # --------- Исключение и выход (миграция 008, Б19) ---------
+
+    def _require_may_remove(
+        self, org_id: str, actor_user_id: str, target_user_id: str,
+        target_role: MembershipRole, target_is_deputy: bool,
+    ) -> None:
+        """Кто кого может исключить (и вернуть):
+        - рядового сотрудника — security_officer, владелец или заместитель;
+        - security_officer'а — владелец или заместитель (как и снять роль:
+          офицер не убирает другого офицера);
+        - заместителя — только владелец."""
+        if actor_user_id == target_user_id:
+            raise OrgForbidden("Решение о себе принять нельзя")
+        if target_is_deputy:
+            if not self.is_owner(actor_user_id, org_id):
+                raise OrgForbidden("Заместителя может исключить или вернуть только владелец")
+        elif target_role == MembershipRole.SECURITY_OFFICER:
+            if not self.is_owner_or_deputy(actor_user_id, org_id):
+                raise OrgForbidden(
+                    "security_officer'а может исключить или вернуть только владелец "
+                    "или заместитель"
+                )
+        elif not (
+            self.is_security_officer(actor_user_id, org_id)
+            or self.is_owner_or_deputy(actor_user_id, org_id)
+        ):
+            raise OrgForbidden(
+                "Исключить или вернуть сотрудника может security_officer, владелец "
+                "или заместитель"
+            )
+
+    def remove_member(
+        self, org_id: str, user_id: str, actor_user_id: str, erase_after_seconds: int,
+    ) -> Removal:
+        """Исключение (actor != user) или выход (actor == user). Офицер
+        теряет роль (запись в role_changes), заместитель — назначение,
+        членство получает статус removed. Вход, сессии и изоляцию
+        закрывает core/offboarding.py в той же транзакции."""
+        if self.is_owner(user_id, org_id):
+            raise OrgForbidden("Владелец не может выйти из организации или быть исключён")
+        membership = self._require_member_of(user_id, org_id)
+        is_deputy = self.get_deputy(org_id) == user_id
+        if actor_user_id != user_id:
+            self._require_may_remove(org_id, actor_user_id, user_id, membership.role, is_deputy)
+
+        with db.transaction() as conn:
+            if is_deputy:
+                conn.execute(
+                    "UPDATE org_deputies SET revoked_at = now(), revoked_by = %s "
+                    "WHERE org_id = %s AND revoked_at IS NULL",
+                    (actor_user_id, org_id),
+                )
+            if membership.role == MembershipRole.SECURITY_OFFICER:
+                conn.execute(
+                    "INSERT INTO role_changes (change_id, membership_id, old_role, new_role, changed_by) "
+                    "VALUES (%s, %s, 'security_officer', 'member', %s)",
+                    (secrets.token_hex(8), membership.membership_id, actor_user_id),
+                )
+            row = conn.execute(
+                "UPDATE memberships SET status = 'removed', role = 'member' "
+                "WHERE membership_id = %s AND status = 'approved' RETURNING membership_id",
+                (membership.membership_id,),
+            ).fetchone()
+            if row is None:
+                raise OrgError("Членство уже изменено другим запросом")
+            removal = conn.execute(
+                f"INSERT INTO membership_removals ({_R_COLS}) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, now(), now() + make_interval(secs => %s), "
+                f"NULL, NULL, NULL) RETURNING {_R_COLS}",
+                (secrets.token_hex(8), membership.membership_id, user_id, org_id,
+                 membership.role.value, is_deputy, actor_user_id, erase_after_seconds),
+            ).fetchone()
+        logger.info(
+            "Исключён из организации: user=%s org=%s (исключил %s)", user_id, org_id, actor_user_id,
+        )
+        return _row_to_removal(removal)
+
+    def get_open_removal(self, user_id: str) -> Removal | None:
+        with db.transaction() as conn:
+            row = conn.execute(
+                f"SELECT {_R_COLS} FROM membership_removals "
+                "WHERE user_id = %s AND restored_at IS NULL AND erased_at IS NULL",
+                (user_id,),
+            ).fetchone()
+        return _row_to_removal(row) if row else None
+
+    def restore_member(self, org_id: str, user_id: str, actor_user_id: str) -> Membership:
+        """Отмена исключения до стирания: человек возвращается рядовым
+        сотрудником (роль и назначение заместителем не возвращаются —
+        их при необходимости назначают заново). Права — те же, что на
+        исключение человека с его прежней ролью."""
+        removal = self.get_open_removal(user_id)
+        if removal is None or removal.org_id != org_id:
+            raise OrgError("Открытого исключения этого пользователя в организации нет")
+        self._require_may_remove(
+            org_id, actor_user_id, user_id, removal.role_at_removal, removal.was_deputy,
+        )
+        with db.transaction() as conn:
+            done = conn.execute(
+                "UPDATE membership_removals SET restored_at = now(), restored_by = %s "
+                "WHERE removal_id = %s AND restored_at IS NULL AND erased_at IS NULL "
+                "AND erase_after > now() RETURNING removal_id",
+                (actor_user_id, removal.removal_id),
+            ).fetchone()
+            if done is None:
+                raise OrgError("Срок отмены истёк — данные стираются")
+            row = conn.execute(
+                f"UPDATE memberships SET status = 'approved' "
+                f"WHERE membership_id = %s AND status = 'removed' RETURNING {_M_COLS}",
+                (removal.membership_id,),
+            ).fetchone()
+        logger.info("Исключение отменено: user=%s org=%s (вернул %s)", user_id, org_id, actor_user_id)
+        return _row_to_membership(row)
+
+    def list_open_removals(self, org_id: str) -> list[Removal]:
+        """Исключённые, чьи данные ещё не стёрты: их можно вернуть."""
+        with db.transaction() as conn:
+            rows = conn.execute(
+                f"SELECT {_R_COLS} FROM membership_removals "
+                "WHERE org_id = %s AND restored_at IS NULL AND erased_at IS NULL "
+                "ORDER BY removed_at DESC",
+                (org_id,),
+            ).fetchall()
+        return [_row_to_removal(r) for r in rows]
+
+    def due_removals(self) -> list[Removal]:
+        """Исключения, по которым пора стирать данные."""
+        with db.transaction() as conn:
+            rows = conn.execute(
+                f"SELECT {_R_COLS} FROM membership_removals "
+                "WHERE restored_at IS NULL AND erased_at IS NULL AND erase_after <= now() "
+                "ORDER BY erase_after",
+            ).fetchall()
+        return [_row_to_removal(r) for r in rows]
+
+    def finish_removal(self, removal_id: str) -> None:
+        """Отметка «данные стёрты» + удаление нерассмотренных заявок
+        стёртого человека в другие организации (заявки ни в каких журналах
+        не участвуют)."""
+        with db.transaction() as conn:
+            row = conn.execute(
+                "UPDATE membership_removals SET erased_at = now() "
+                "WHERE removal_id = %s AND erased_at IS NULL AND restored_at IS NULL "
+                "RETURNING user_id",
+                (removal_id,),
+            ).fetchone()
+            if row is not None:
+                conn.execute(
+                    "DELETE FROM memberships WHERE user_id = %s AND status = 'pending'",
+                    (row["user_id"],),
+                )
 
     # --------- Запросы состояния (сюда обращается мост) ---------
 

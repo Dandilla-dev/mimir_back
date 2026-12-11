@@ -260,6 +260,21 @@ class AccessStore:
 
     # --------- Легитимный доступ (блок 6) ---------
 
+    def revoke_all_for_user(self, user_id: str, revoked_by: str) -> None:
+        """Стирание аккаунта (Б19): снять с учёта его устройства и отозвать
+        гранты во всех организациях. Строки остаются (история)."""
+        with db.transaction() as conn:
+            conn.execute(
+                "UPDATE registered_devices SET revoked_at = now(), revoked_by = %s "
+                "WHERE user_id = %s AND revoked_at IS NULL",
+                (revoked_by, user_id),
+            )
+            conn.execute(
+                "UPDATE access_grants SET revoked_at = now(), revoked_by = %s "
+                "WHERE user_id = %s AND revoked_at IS NULL",
+                (revoked_by, user_id),
+            )
+
     def grant_legitimate_access(
         self, org_id: str, user_id: str, granted_by: str, note: str = "",
     ) -> AccessGrant:

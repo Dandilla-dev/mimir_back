@@ -154,6 +154,16 @@ class ContactsStore:
             ).fetchone()
         return row is not None
 
+    def erase_user(self, user_id: str) -> None:
+        """Стирание аккаунта (Б19): его адресная книга удаляется; в чужих
+        контактах связь с его аккаунтом снимается (сам контакт — данные
+        владельца книги, остаётся)."""
+        with db.transaction() as conn:
+            conn.execute("DELETE FROM contacts WHERE owner_user_id = %s", (user_id,))
+            conn.execute(
+                "UPDATE contacts SET linked_user_id = NULL WHERE linked_user_id = %s", (user_id,),
+            )
+
     def remove_contact(self, owner_user_id: str, contact_id: str) -> None:
         with db.transaction() as conn:
             cur = conn.execute(
