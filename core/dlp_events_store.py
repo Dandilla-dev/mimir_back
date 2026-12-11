@@ -66,6 +66,7 @@ class DLPEventRecord:
     subject_user_id: str
     is_incoming: bool
     event: DLPEvent
+    org_id: str  # снимок организации на момент проверки (миграция 009)
     recorded_at: float
     level: ThreatLevel
     threat_reasons: list[str] = field(default_factory=list)
@@ -81,6 +82,7 @@ class DLPEventRecord:
             "record_id": self.record_id,
             "message_id": self.message_id,
             "subject_user_id": self.subject_user_id,
+            "org_id": self.org_id,
             "is_incoming": self.is_incoming,
             "recorded_at": self.recorded_at,
             "event": self.event.to_public_dict(),
@@ -103,7 +105,7 @@ _EVENT_FIELDS = (
     "device_unregistered", "lacks_legitimate_access", "has_elevated_rights",
 )
 _RECORD_FIELDS = (
-    "record_id", "message_id", "subject_user_id", "is_incoming", "recorded_at",
+    "record_id", "message_id", "subject_user_id", "org_id", "is_incoming", "recorded_at",
     "level", "threat_reasons", "anomaly_reasons",
 )
 _ALL_COLS = ", ".join(_RECORD_FIELDS + _EVENT_FIELDS)
@@ -126,6 +128,7 @@ def _row_to_record(row: dict) -> DLPEventRecord:
         record_id=row["record_id"],
         message_id=row["message_id"],
         subject_user_id=row["subject_user_id"],
+        org_id=row["org_id"],
         is_incoming=row["is_incoming"],
         event=DLPEvent(is_incoming=row["is_incoming"], **event_kwargs),
         recorded_at=db.from_db_time(row["recorded_at"]),
@@ -171,6 +174,7 @@ class DLPEventsStore:
                     subject_user_id=check.subject_user_id,
                     is_incoming=check.is_incoming,
                     event=event,
+                    org_id=check.org_id,
                     recorded_at=time.time(),
                     level=result.level,
                     threat_reasons=list(result.threat_reasons),
@@ -180,7 +184,7 @@ class DLPEventsStore:
                     f"INSERT INTO dlp_event_records ({_ALL_COLS}) VALUES ({placeholders})",
                     (
                         record.record_id, message_id, record.subject_user_id,
-                        record.is_incoming, db.to_db_time(record.recorded_at),
+                        record.org_id, record.is_incoming, db.to_db_time(record.recorded_at),
                         record.level.value, db.jsonb(record.threat_reasons),
                         db.jsonb(record.anomaly_reasons),
                         *(_event_value(event, name) for name in _EVENT_FIELDS),
@@ -218,10 +222,15 @@ class DLPEventsStore:
     def list_for_message(self, message_id: str) -> list[DLPEventRecord]:
         return self._select("WHERE message_id = %s", (message_id,))
 
-    def list_by_level(self, level: ThreatLevel) -> list[DLPEventRecord]:
+    def list_by_level(
+        self, level: ThreatLevel, org_ids: list[str] | None = None,
+    ) -> list[DLPEventRecord]:
         """Записи одного уровня — основа для сводки по ANOMALY (агрегированная
-        сводка вместо карточки на каждую запись)."""
-        return self._select("WHERE level = %s", (level.value,))
+        сводка вместо карточки на каждую запись). org_ids — только события
+        этих организаций (по снимку org_id, миграция 009); None — все."""
+        if org_ids is None:
+            return self._select("WHERE level = %s", (level.value,))
+        return self._select("WHERE level = %s AND org_id = ANY(%s)", (level.value, org_ids))
 
     def list_all(
         self,

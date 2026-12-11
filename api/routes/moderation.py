@@ -221,13 +221,19 @@ def anomaly_summary(current_user: User = Depends(get_current_user)):
     Видна только та часть сводки, что относится к организациям, где
     current_user — security_officer (тот же принцип гейтинга, что и
     /moderation/*, см. api/deps.require_security_officer) — офицер одной
-    компании не должен видеть нарушителей другой.
+    компании не должен видеть нарушителей другой. Организация события —
+    снимок на момент проверки (dlp_event_records.org_id, Б22), а не
+    текущее членство: события исключённого видны офицеру, пока аккаунт
+    не стёрт (7 дней, core/offboarding.py). Стёртый аккаунт в сводку не
+    попадает — его данных больше нет, события остаются в журнале.
 
     user_id резолвится в email/имя через auth_store.user_by_id() — тот
     же паттерн резолва, что уже применён в core/message_bridge.py при
     построении RawMessage."""
     require_not_isolated(current_user)
-    records = dlp_events_store.list_by_level(ThreatLevel.ANOMALY)
+    records = dlp_events_store.list_by_level(
+        ThreatLevel.ANOMALY, org_ids=officer_org_ids(current_user),
+    )
 
     grouped: dict[str, list] = {}
     for record in records:
@@ -235,15 +241,9 @@ def anomaly_summary(current_user: User = Depends(get_current_user)):
 
     summary: list[AnomalySubjectSummary] = []
     for user_id, user_records in grouped.items():
-        membership = org_store.get_active_membership(user_id)
-        if membership is None or not org_store.is_security_officer(
-            current_user.user_id, membership.org_id
-        ):
-            continue  # не организация current_user — не его дело разбирать
-
         user = auth_store.user_by_id(user_id)
-        if user is None:
-            continue  # защитная ветка: аккаунт мог быть удалён, событие осталось
+        if user is None or user.erased_at is not None:
+            continue  # аккаунт стёрт (Б19): событие в журнале, в сводке — нет
 
         reason_counts: dict[str, int] = {}
         for record in user_records:

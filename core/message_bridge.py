@@ -87,6 +87,10 @@ class DLPCheck:
     subject_user_id: str
     is_incoming: bool
     events: list[DLPEvent]
+    # Организация, чья политика применялась (снимок на момент проверки,
+    # миграция 009, Б22): по ней офицер видит событие и после того, как
+    # субъекта исключили из организации.
+    org_id: str
 
 
 def _to_raw_attachment(attachment: Attachment) -> RawAttachment:
@@ -243,7 +247,10 @@ def check_outgoing(
         auth_store=auth_store, org_store=org_store, counterparties_store=counterparties_store,
     )
     events = parse_raw_message(raw, lookups)
-    return DLPCheck(subject_user_id=message.sender_id, is_incoming=False, events=events)
+    return DLPCheck(
+        subject_user_id=message.sender_id, is_incoming=False, events=events,
+        org_id=membership.org_id,
+    )
 
 
 def check_incoming(
@@ -321,7 +328,9 @@ def check_incoming(
             auth_store=auth_store, org_store=org_store, counterparties_store=counterparties_store,
         )
         events = parse_raw_message(raw, lookups)
-        checks.append(DLPCheck(subject_user_id=recipient_id, is_incoming=True, events=events))
+        checks.append(DLPCheck(
+            subject_user_id=recipient_id, is_incoming=True, events=events, org_id=org_id,
+        ))
 
     return checks
 

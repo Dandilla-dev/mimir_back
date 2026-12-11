@@ -163,7 +163,7 @@ DLP-событий о них не пишет.
 - `GET /moderation/{hold_id}/attachments/{attachment_id}` — вложение удержанного сообщения, пока удержание открыто
 - `POST /moderation/{hold_id}/approve`, `POST /moderation/{hold_id}/reject` — тело `{"reviewer_confidence": "confident" | "unsure"}` по желанию
 - `GET /moderation/decisions` — журнал решений
-- `GET /moderation/anomaly-summary` — сводка ANOMALY по сотрудникам
+- `GET /moderation/anomaly-summary` — сводка ANOMALY по сотрудникам; организация события — снимок на момент проверки, поэтому исключённый виден в сводке, пока его аккаунт не стёрт
 - `GET /moderation/isolated` — изолированные аккаунты
 - `POST /moderation/isolated/{user_id}/lift` — снять изоляцию, тело `{"verdict": "threat_confirmed" | "false_positive", "reviewer_confidence": ...}`; изолированного officer'а снимает владелец или его заместитель
 - `GET /moderation/isolation-decisions` — журнал вердиктов по изоляциям
