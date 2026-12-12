@@ -9,11 +9,29 @@
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt        # сервер
-pip install -r requirements-dev.txt    # + автотесты (для разработки)
+pip install --require-hashes -r requirements.lock        # сервер
+pip install --require-hashes -r requirements-dev.lock    # + автотесты (для разработки)
 
 cp .env.example .env                   # и заполнить, см. комментарии внутри
 ```
+
+### Зависимости и контрольные суммы
+
+- `requirements.txt`, `requirements-dev.txt` — что нужно проекту (прямые
+  зависимости, версии зафиксированы). Правятся руками.
+- `requirements.lock`, `requirements-dev.lock` — полный список пакетов,
+  включая зависимости зависимостей, **с контрольными суммами** (sha256).
+  С `--require-hashes` pip откажется ставить пакет, если его файл на PyPI
+  подменили, даже при той же версии (модель угроз П7.2). Руками не правятся.
+
+После изменения `requirements*.txt` пересоберите оба `.lock` (нужен [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv pip compile --universal --generate-hashes --python-version 3.12 --no-header requirements.txt -o requirements.lock
+uv pip compile --universal --generate-hashes --python-version 3.12 --no-header requirements-dev.txt -o requirements-dev.lock
+```
+
+CI проверяет, что `.lock` соответствуют `.txt`: если забыть пересобрать, проверка упадёт.
 
 ## База данных
 
