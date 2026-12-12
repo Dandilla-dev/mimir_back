@@ -79,6 +79,29 @@ pytest
 будний день. Результат не зависит от дня запуска; тест может задать своё
 время через `dlp_clock.set(...)`.
 
+## Проверка в CI
+
+GitHub Actions (`.github/workflows/ci.yml`) на каждый push в `master`, на
+каждый pull request и раз в неделю:
+
+- **Тесты** — на настоящем PostgreSQL 16, пакеты ставятся только с
+  проверкой контрольных сумм, устаревшие вызовы считаются ошибкой.
+- **Зависимости** — `.lock` соответствуют `requirements*.txt`; `pip-audit`
+  ищет известные уязвимости в пакетах сервера и тестов (раз в неделю — и в
+  уже зафиксированных версиях).
+- **Статический анализ** — `bandit` и открытые правила `semgrep` ищут
+  типовые ошибки безопасности. Срабатывания, проверенные вручную и
+  признанные ложными, записаны в `.bandit-baseline.json` или помечены
+  в коде `# nosemgrep` с объяснением; CI падает только на новых.
+
+Те же проверки локально:
+
+```bash
+pip install --require-hashes -r requirements-ci.lock
+pip-audit --require-hashes --disable-pip -r requirements.lock -r requirements-dev.lock
+bandit -q -r api core -b .bandit-baseline.json
+```
+
 ## Структура
 
 ```
