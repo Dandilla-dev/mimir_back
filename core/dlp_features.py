@@ -186,7 +186,8 @@ FEATURE_ORDER: tuple[str, ...] = (
     "has_elevated_rights",
 )
 
-assert len(FEATURE_ORDER) == 24
+if len(FEATURE_ORDER) != 24:  # не assert: python -O выкидывает assert (bandit B101)
+    raise RuntimeError(f"FEATURE_ORDER: ожидалось 24 признака, получено {len(FEATURE_ORDER)}")
 
 
 def encode_event(event: DLPEvent) -> list[float]:
@@ -233,5 +234,6 @@ def encode_event(event: DLPEvent) -> list[float]:
         1.0 if event.has_elevated_rights else 0.0,
     ]
 
-    assert len(vector) == len(FEATURE_ORDER)
+    if len(vector) != len(FEATURE_ORDER):
+        raise RuntimeError(f"encode_event: {len(vector)} значений вместо {len(FEATURE_ORDER)}")
     return vector

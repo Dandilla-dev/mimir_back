@@ -192,7 +192,8 @@ class IsolationStore:
         list_pending() в moderation_store.py: дольше всех ждущие
         разбираются в первую очередь)."""
         with db.transaction() as conn:
-            rows = conn.execute(
+            # Подставляется только константа колонок, значений пользователя нет.
+            rows = conn.execute(  # nosemgrep
                 f"SELECT {_I_COLS} FROM isolation_records WHERE lifted_at IS NULL ORDER BY isolated_at"
             ).fetchall()
         return [_row_to_record(r) for r in rows]

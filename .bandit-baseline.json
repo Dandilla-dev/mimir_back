@@ -1,0 +1,1571 @@
+{
+ "errors": [],
+ "metrics": {
+  "_totals": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 4,
+   "CONFIDENCE.MEDIUM": 46,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 50,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 6760,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/__init__.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 0,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/deps.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 219,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/__init__.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 0,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/auth.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 116,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/contacts.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 44,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/messages.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 214,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/moderation.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 336,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/org_dlp.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 245,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/orgs.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 203,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/routes/users.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 53,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/schemas.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 277,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/server.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 73,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "api/upload_limit.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 78,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/__init__.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 0,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/access_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 3,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 3,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 271,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/auth_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 4,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 4,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 404,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/config.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 1,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 1,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 102,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/contacts_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 2,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 2,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 143,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/counterparties_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 236,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/db.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 99,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/delivery_gate.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 55,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/dlp_events_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 2,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 2,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 218,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/dlp_features.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 178,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/dlp_gate.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 190,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/dlp_heuristics.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 245,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/isolation_decisions_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 1,
+   "CONFIDENCE.MEDIUM": 2,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 3,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 129,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/isolation_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 5,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 5,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 180,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/mailer.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 58,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/message_bridge.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 299,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/message_parser.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 315,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/messages_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 1,
+   "CONFIDENCE.MEDIUM": 4,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 5,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 496,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/migrate.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 53,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/moderation_decisions_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 1,
+   "CONFIDENCE.MEDIUM": 3,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 4,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 177,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/moderation_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 1,
+   "CONFIDENCE.MEDIUM": 2,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 3,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 149,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/offboarding.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 0,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 0,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 93,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/org_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 14,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 14,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 581,
+   "nosec": 0,
+   "skipped_tests": 0
+  },
+  "core/watchlist_store.py": {
+   "CONFIDENCE.HIGH": 0,
+   "CONFIDENCE.LOW": 0,
+   "CONFIDENCE.MEDIUM": 4,
+   "CONFIDENCE.UNDEFINED": 0,
+   "SEVERITY.HIGH": 0,
+   "SEVERITY.LOW": 0,
+   "SEVERITY.MEDIUM": 4,
+   "SEVERITY.UNDEFINED": 0,
+   "loc": 231,
+   "nosec": 0,
+   "skipped_tests": 0
+  }
+ },
+ "results": [
+  {
+   "code": "158                 conn.execute(\n159                     f\"INSERT INTO registered_devices ({_D_COLS}) VALUES (%s, %s, %s, %s, %s, %s, %s)\",\n160                     (entry.entry_id, org_id, device_id, user_id, entry.label, registered_by,\n",
+   "col_offset": 22,
+   "end_col_offset": 54,
+   "filename": "core/access_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 159,
+   "line_range": [
+    159
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "198             rows = conn.execute(\n199                 f\"SELECT {_D_COLS} FROM registered_devices WHERE org_id = %s \"\n200                 \"AND revoked_at IS NULL ORDER BY registered_at\",\n201                 (org_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/access_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 199,
+   "line_range": [
+    199,
+    200
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "254             rows = conn.execute(\n255                 f\"SELECT {_G_COLS} FROM access_grants WHERE org_id = %s AND grant_type = %s \"\n256                 \"AND revoked_at IS NULL ORDER BY granted_at\",\n257                 (org_id, grant_type),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/access_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 255,
+   "line_range": [
+    255,
+    256
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "249             row = conn.execute(\n250                 f\"SELECT {', '.join('u.' + c for c in _USER_COLUMNS.split(', '))} \"\n251                 \"FROM sessions s JOIN users u ON u.user_id = s.user_id \"\n252                 \"WHERE s.token_hash = %s AND (s.expires_at IS NULL OR s.expires_at > now()) \"\n253                 \"AND u.login_disabled_at IS NULL AND u.erased_at IS NULL\",\n254                 (_token_hash(token),),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/auth_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 250,
+   "line_range": [
+    250,
+    251,
+    252,
+    253
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "262             row = conn.execute(\n263                 f\"SELECT {_USER_COLUMNS} FROM users WHERE user_id = %s\", (user_id,),\n264             ).fetchone()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/auth_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 263,
+   "line_range": [
+    263
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "274             row = conn.execute(\n275                 f\"SELECT {_USER_COLUMNS} FROM users WHERE email = %s\", (email,),\n276             ).fetchone()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/auth_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 275,
+   "line_range": [
+    275
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "494             rows = conn.execute(  # nosemgrep\n495                 f\"SELECT {_USER_COLUMNS} FROM users WHERE erased_at IS NULL ORDER BY created_at\"\n496             ).fetchall()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/auth_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 495,
+   "line_range": [
+    495
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "38 class ServerConfig:\n39     host: str = \"0.0.0.0\"\n40     port: int = 8000\n",
+   "col_offset": 16,
+   "end_col_offset": 25,
+   "filename": "core/config.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 605,
+    "link": "https://cwe.mitre.org/data/definitions/605.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible binding to all interfaces.",
+   "line_number": 39,
+   "line_range": [
+    39
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b104_hardcoded_bind_all_interfaces.html",
+   "test_id": "B104",
+   "test_name": "hardcoded_bind_all_interfaces"
+  },
+  {
+   "code": "98         conn.execute(\n99             f\"INSERT INTO contacts ({_C_COLS}) VALUES (%s, %s, %s, %s, %s, %s, %s)\",\n100             (contact.contact_id, contact.owner_user_id, contact.name, contact.phone,\n",
+   "col_offset": 14,
+   "end_col_offset": 36,
+   "filename": "core/contacts_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 99,
+   "line_range": [
+    99
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "141             rows = conn.execute(\n142                 f\"SELECT {_C_COLS} FROM contacts WHERE owner_user_id = %s ORDER BY added_at\",\n143                 (owner_user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/contacts_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 142,
+   "line_range": [
+    142
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "183                 conn.execute(\n184                     f\"INSERT INTO dlp_event_records ({_ALL_COLS}) VALUES ({placeholders})\",\n185                     (\n",
+   "col_offset": 22,
+   "end_col_offset": 53,
+   "filename": "core/dlp_events_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 184,
+   "line_range": [
+    184
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "206             rows = conn.execute(\n207                 f\"SELECT {_ALL_COLS} FROM dlp_event_records {where} {tail}\", params,\n208             ).fetchall()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/dlp_events_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 207,
+   "line_range": [
+    207
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "110                 conn.execute(\n111                     f\"INSERT INTO isolation_decisions ({_COLS}) \"\n112                     \"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)\",\n113                     (entry.decision_id, isolation_id, user_id, org_id, decided_by,\n",
+   "col_offset": 22,
+   "end_col_offset": 55,
+   "filename": "core/isolation_decisions_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 111,
+   "line_range": [
+    111,
+    112
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "131         \"\"\"Все вердикты, новые первыми. org_ids — фильтр по организациям.\"\"\"\n132         query = f\"SELECT {_COLS} FROM isolation_decisions\"\n133         params: tuple = ()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/isolation_decisions_store.py",
+   "issue_confidence": "LOW",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 132,
+   "line_range": [
+    132
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "146             rows = conn.execute(\n147                 f\"SELECT {_COLS} FROM isolation_decisions \"\n148                 \"WHERE decided_by = %s ORDER BY decided_at\",\n149                 (user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/isolation_decisions_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 147,
+   "line_range": [
+    147,
+    148
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "132             row = conn.execute(\n133                 f\"\"\"\n134                 INSERT INTO isolation_records (isolation_id, user_id, threat_reasons)\n135                 VALUES (%s, %s, %s)\n136                 ON CONFLICT (user_id) WHERE lifted_at IS NULL DO UPDATE SET\n137                     threat_reasons = (\n138                         SELECT COALESCE(jsonb_agg(reason ORDER BY first_pos), '[]'::jsonb)\n139                         FROM (\n140                             SELECT reason, MIN(pos) AS first_pos\n141                             FROM jsonb_array_elements_text(\n142                                      isolation_records.threat_reasons || EXCLUDED.threat_reasons\n143                                  ) WITH ORDINALITY AS t(reason, pos)\n144                             GROUP BY reason\n145                         ) dedup\n146                     )\n147                 RETURNING {_I_COLS}, (xmax = 0) AS inserted\n148                 \"\"\",\n149                 (secrets.token_hex(8), user_id, db.jsonb(threat_reasons)),\n",
+   "col_offset": 20,
+   "end_col_offset": 26,
+   "filename": "core/isolation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 133,
+   "line_range": [
+    133,
+    134,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "173             row = conn.execute(\n174                 f\"SELECT {_I_COLS} FROM isolation_records WHERE user_id = %s \"\n175                 \"ORDER BY (lifted_at IS NULL) DESC, isolated_at DESC LIMIT 1\",\n176                 (user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/isolation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 174,
+   "line_range": [
+    174,
+    175
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "184             rows = conn.execute(\n185                 f\"SELECT {_I_COLS} FROM isolation_records WHERE user_id = %s ORDER BY isolated_at\",\n186                 (user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/isolation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 185,
+   "line_range": [
+    185
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "196             rows = conn.execute(  # nosemgrep\n197                 f\"SELECT {_I_COLS} FROM isolation_records WHERE lifted_at IS NULL ORDER BY isolated_at\"\n198             ).fetchall()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/isolation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 197,
+   "line_range": [
+    197
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "203             row = conn.execute(\n204                 f\"UPDATE isolation_records SET lifted_at = now(), lifted_by = %s \"\n205                 f\"WHERE user_id = %s AND lifted_at IS NULL RETURNING {_I_COLS}\",\n206                 (lifted_by, user_id),\n",
+   "col_offset": 18,
+   "end_col_offset": 69,
+   "filename": "core/isolation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 204,
+   "line_range": [
+    204,
+    205
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "272             cur = conn.execute(\n273                 f\"UPDATE messages SET status = %s, {set_time} \"\n274                 \"WHERE message_id = %s AND status = 'pending_moderation'\",\n275                 (new_status.value, message_id),\n",
+   "col_offset": 18,
+   "end_col_offset": 51,
+   "filename": "core/messages_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 273,
+   "line_range": [
+    273,
+    274
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "354             row = conn.execute(\n355                 f\"SELECT {_MSG_COLS} FROM messages WHERE message_id = %s\", (message_id,),\n356             ).fetchone()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/messages_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 355,
+   "line_range": [
+    355
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "399         query = (\n400             f\"SELECT {', '.join('m.' + c for c in _MSG_COLS.split(', '))} FROM messages m \"\n401             f\"WHERE m.status = 'delivered' AND m.content_purged_at IS NULL AND {where}\"\n402         )\n",
+   "col_offset": 14,
+   "end_col_offset": 21,
+   "filename": "core/messages_store.py",
+   "issue_confidence": "LOW",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 400,
+   "line_range": [
+    400,
+    401
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "439             rows = conn.execute(\n440                 f\"\"\"\n441                 WITH mine AS (\n442                     SELECT m.message_id, m.conversation_key, m.sender_id, m.text, m.sent_at\n443                     FROM messages m\n444                     WHERE m.status = 'delivered' AND m.content_purged_at IS NULL\n445                       AND (m.sender_id = %(me)s OR EXISTS (\n446                         SELECT 1 FROM message_recipients r\n447                         WHERE r.message_id = m.message_id AND r.recipient_id = %(me)s))\n448                 ),\n449                 last AS (\n450                     SELECT DISTINCT ON (conversation_key) *\n451                     FROM mine\n452                     ORDER BY conversation_key, sent_at DESC, message_id DESC\n453                 )\n454                 SELECT last.*,\n455                        (SELECT count(*) FROM mine\n456                         WHERE mine.conversation_key = last.conversation_key) AS message_count,\n457                        EXISTS (SELECT 1 FROM attachments a\n458                                WHERE a.message_id = last.message_id) AS has_attachments\n459                 FROM last\n460                 {cursor}\n461                 ORDER BY last.sent_at DESC, last.message_id DESC\n462                 LIMIT %(limit)s\n463                 \"\"\",\n464                 params,\n",
+   "col_offset": 20,
+   "end_col_offset": 16,
+   "filename": "core/messages_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 440,
+   "line_range": [
+    440,
+    441,
+    442,
+    443,
+    444,
+    445,
+    446,
+    447,
+    448,
+    449,
+    450,
+    451,
+    452,
+    453,
+    454,
+    455,
+    456,
+    457,
+    458,
+    459,
+    460,
+    461,
+    462,
+    463
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "546         for a in conn.execute(\n547             f\"SELECT message_id, attachment_id, filename, size_bytes, {content_col} \"\n548             \"FROM attachments WHERE message_id = ANY(%s) ORDER BY attachment_id\",\n549             (ids,),\n",
+   "col_offset": 14,
+   "end_col_offset": 70,
+   "filename": "core/messages_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 547,
+   "line_range": [
+    547,
+    548
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "160                 conn.execute(\n161                     f\"INSERT INTO moderation_decisions ({_D_COLS}) \"\n162                     \"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)\",\n163                     (entry.decision_id, hold_id, message_id, sender_id, org_id, decided_by,\n",
+   "col_offset": 22,
+   "end_col_offset": 56,
+   "filename": "core/moderation_decisions_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 161,
+   "line_range": [
+    161,
+    162
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "181         (журнал конкретного officer'а, api/routes/moderation.py); None — все.\"\"\"\n182         query = f\"SELECT {_D_COLS} FROM moderation_decisions\"\n183         params: tuple = ()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/moderation_decisions_store.py",
+   "issue_confidence": "LOW",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 182,
+   "line_range": [
+    182
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "195             row = conn.execute(\n196                 f\"SELECT {_D_COLS} FROM moderation_decisions WHERE message_id = %s LIMIT 1\",\n197                 (message_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/moderation_decisions_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 196,
+   "line_range": [
+    196
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "205             rows = conn.execute(\n206                 f\"SELECT {_D_COLS} FROM moderation_decisions \"\n207                 \"WHERE decided_by = %s ORDER BY decided_at\",\n208                 (user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/moderation_decisions_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 206,
+   "line_range": [
+    206,
+    207
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "102             conn.execute(\n103                 f\"INSERT INTO moderation_holds ({_H_COLS}) VALUES (%s, %s, %s, %s, %s)\",\n104                 (pending.hold_id, message.message_id, org_id,\n",
+   "col_offset": 18,
+   "end_col_offset": 48,
+   "filename": "core/moderation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 103,
+   "line_range": [
+    103
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "125             row = conn.execute(\n126                 f\"SELECT {_H_COLS} FROM moderation_holds \"\n127                 \"WHERE hold_id = %s AND resolved_at IS NULL\",\n128                 (hold_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/moderation_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 126,
+   "line_range": [
+    126,
+    127
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "137         конкретного officer'а); None — вся очередь.\"\"\"\n138         query = f\"SELECT {_H_COLS} FROM moderation_holds WHERE resolved_at IS NULL\"\n139         params: tuple = ()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/moderation_store.py",
+   "issue_confidence": "LOW",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 138,
+   "line_range": [
+    138
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "221                 conn.execute(\n222                     f\"INSERT INTO memberships ({_M_COLS}) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)\",\n223                     (secrets.token_hex(8), creator_user_id, org.org_id,\n",
+   "col_offset": 22,
+   "end_col_offset": 47,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 222,
+   "line_range": [
+    222
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "272                 conn.execute(\n273                     f\"INSERT INTO memberships ({_M_COLS}) VALUES (%s, %s, %s, %s, %s, %s, NULL, NULL)\",\n274                     (membership.membership_id, user_id, org_id, membership.role.value,\n",
+   "col_offset": 22,
+   "end_col_offset": 47,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 273,
+   "line_range": [
+    273
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "284             row = conn.execute(\n285                 f\"SELECT {_M_COLS} FROM memberships \"\n286                 \"WHERE user_id = %s AND org_id = %s AND status IN ('pending', 'approved') LIMIT 1\",\n287                 (user_id, org_id),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 285,
+   "line_range": [
+    285,
+    286
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "293             rows = conn.execute(\n294                 f\"SELECT {_M_COLS} FROM memberships \"\n295                 \"WHERE org_id = %s AND status = 'pending' ORDER BY requested_at\",\n296                 (org_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 294,
+   "line_range": [
+    294,
+    295
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "415             row = conn.execute(\n416                 f\"UPDATE memberships SET role = %s \"\n417                 f\"WHERE membership_id = %s AND role = %s AND status = 'approved' \"\n418                 f\"RETURNING {_M_COLS}\",\n419                 (new_role.value, membership.membership_id, old_role.value),\n",
+   "col_offset": 18,
+   "end_col_offset": 28,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 416,
+   "line_range": [
+    416,
+    417,
+    418
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "445             rows = conn.execute(\n446                 f\"SELECT {_M_COLS} FROM memberships \"\n447                 \"WHERE org_id = %s AND status = 'approved' ORDER BY requested_at\",\n448                 (org_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 446,
+   "line_range": [
+    446,
+    447
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "481                 row = conn.execute(\n482                     f\"UPDATE memberships SET status = %s, decided_by = %s, decided_at = now() \"\n483                     f\"WHERE membership_id = %s AND status = 'pending' RETURNING {_M_COLS}\",\n484                     (new_status.value, decider_user_id, membership_id),\n",
+   "col_offset": 22,
+   "end_col_offset": 80,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 482,
+   "line_range": [
+    482,
+    483
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "500             row = conn.execute(\n501                 f\"SELECT {_M_COLS} FROM memberships WHERE membership_id = %s\", (membership_id,),\n502             ).fetchone()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 501,
+   "line_range": [
+    501
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "572             removal = conn.execute(\n573                 f\"INSERT INTO membership_removals ({_R_COLS}) \"\n574                 \"VALUES (%s, %s, %s, %s, %s, %s, %s, now(), now() + make_interval(secs => %s), \"\n575                 f\"NULL, NULL, NULL) RETURNING {_R_COLS}\",\n576                 (secrets.token_hex(8), membership.membership_id, user_id, org_id,\n",
+   "col_offset": 18,
+   "end_col_offset": 51,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 573,
+   "line_range": [
+    573,
+    574,
+    575
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "586             row = conn.execute(\n587                 f\"SELECT {_R_COLS} FROM membership_removals \"\n588                 \"WHERE user_id = %s AND restored_at IS NULL AND erased_at IS NULL\",\n589                 (user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 587,
+   "line_range": [
+    587,
+    588
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "613             row = conn.execute(\n614                 f\"UPDATE memberships SET status = 'approved' \"\n615                 f\"WHERE membership_id = %s AND status = 'removed' RETURNING {_M_COLS}\",\n616                 (removal.membership_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 76,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 614,
+   "line_range": [
+    614,
+    615
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "624             rows = conn.execute(\n625                 f\"SELECT {_R_COLS} FROM membership_removals \"\n626                 \"WHERE org_id = %s AND restored_at IS NULL AND erased_at IS NULL \"\n627                 \"ORDER BY removed_at DESC\",\n628                 (org_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 625,
+   "line_range": [
+    625,
+    626,
+    627
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "635             rows = conn.execute(\n636                 f\"SELECT {_R_COLS} FROM membership_removals \"\n637                 \"WHERE restored_at IS NULL AND erased_at IS NULL AND erase_after <= now() \"\n638                 \"ORDER BY erase_after\",\n639             ).fetchall()\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 636,
+   "line_range": [
+    636,
+    637,
+    638
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "670             row = conn.execute(\n671                 f\"SELECT {_M_COLS} FROM memberships WHERE user_id = %s AND status = 'approved'\",\n672                 (user_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/org_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 671,
+   "line_range": [
+    671
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "170                 conn.execute(\n171                     f\"INSERT INTO {table} ({_W_COLS}) VALUES (%s, %s, %s, %s, %s, %s)\",\n172                     (entry.entry_id, org_id, domain, entry.reason, added_by,\n",
+   "col_offset": 22,
+   "end_col_offset": 34,
+   "filename": "core/watchlist_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 171,
+   "line_range": [
+    171
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "182             row = conn.execute(\n183                 f\"UPDATE {table} SET revoked_at = now(), revoked_by = %s \"\n184                 \"WHERE entry_id = %s AND org_id = %s AND revoked_at IS NULL RETURNING domain\",\n185                 (remover_user_id, entry_id, org_id),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/watchlist_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 183,
+   "line_range": [
+    183,
+    184
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "194             row = conn.execute(\n195                 f\"SELECT 1 FROM {table} WHERE org_id = %s AND domain = %s \"\n196                 \"AND revoked_at IS NULL LIMIT 1\",\n197                 (org_id, domain),\n",
+   "col_offset": 18,
+   "end_col_offset": 32,
+   "filename": "core/watchlist_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 195,
+   "line_range": [
+    195,
+    196
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  },
+  {
+   "code": "204             rows = conn.execute(\n205                 f\"SELECT {_W_COLS} FROM {table} WHERE org_id = %s AND revoked_at IS NULL \"\n206                 \"ORDER BY added_at\",\n207                 (org_id,),\n",
+   "col_offset": 18,
+   "end_col_offset": 25,
+   "filename": "core/watchlist_store.py",
+   "issue_confidence": "MEDIUM",
+   "issue_cwe": {
+    "id": 89,
+    "link": "https://cwe.mitre.org/data/definitions/89.html"
+   },
+   "issue_severity": "MEDIUM",
+   "issue_text": "Possible SQL injection vector through string-based query construction.",
+   "line_number": 205,
+   "line_range": [
+    205,
+    206
+   ],
+   "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html",
+   "test_id": "B608",
+   "test_name": "hardcoded_sql_expressions"
+  }
+ ]
+}

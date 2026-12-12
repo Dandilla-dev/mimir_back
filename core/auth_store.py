@@ -490,7 +490,8 @@ class AuthStore:
     def all_users(self) -> list[User]:
         """Для отладки/тестов — список всех зарегистрированных пользователей."""
         with db.transaction() as conn:
-            rows = conn.execute(
+            # Подставляется только константа колонок, значений пользователя нет.
+            rows = conn.execute(  # nosemgrep
                 f"SELECT {_USER_COLUMNS} FROM users WHERE erased_at IS NULL ORDER BY created_at"
             ).fetchall()
         return [_row_to_user(r) for r in rows]
