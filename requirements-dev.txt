@@ -1,4 +1,4 @@
 # Для разработки: автотесты (pytest) и клиент для них.
 -r requirements.txt
 pytest==9.2.0
-httpx==0.28.1
+httpx2==2.16.2  # клиент тестов FastAPI/starlette (httpx устарел для TestClient, аудит §4)
