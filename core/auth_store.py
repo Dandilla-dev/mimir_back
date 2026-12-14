@@ -23,13 +23,18 @@ purge_expired_sessions() из той же фоновой задачи, что и
 отклонённых сообщений (api/server.py). Смена пароля завершает все
 остальные сессии пользователя — текущая (с которой меняли) остаётся.
 
-ПЕРЕБОР ПАРОЛЕЙ (миграция 003): каждая попытка входа пишется в
-login_attempts. За LOGIN_WINDOW допускается MAX_FAILURES_PER_EMAIL
-неудач по одному email (считаются после последнего удачного входа) и
-MAX_FAILURES_PER_IP неудач с одного IP — дальше LoginThrottled (HTTP 429)
-до тех пор, пока старые неудачи не выйдут из окна. Неверный текущий
-пароль при смене пароля считается такой же неудачей — иначе перебор
-можно было бы вести через украденную сессию.
+ПЕРЕБОР ПАРОЛЕЙ (миграции 003, 010): каждая попытка входа пишется в
+login_attempts — адрес почты, удачна ли, время. За LOGIN_WINDOW
+допускается MAX_FAILURES_PER_EMAIL неудач по одному email (считаются
+после последнего удачного входа) — дальше LoginThrottled (HTTP 429) до
+тех пор, пока старые неудачи не выйдут из окна. Неверный текущий пароль
+при смене пароля считается такой же неудачей — иначе перебор можно было
+бы вести через украденную сессию.
+
+IP НЕ ЗАПИСЫВАЕТСЯ (аудит Б24, модель угроз §6 «без IP»): лимит «20
+неудач с одного IP» убран вместе с колонкой (миграция 010). Перебор
+утёкших паролей по многим адресам сразу останавливает второй фактор
+(шаг 2 плана, claude/mimir_account_protection_v1.md §3.1).
 
 ПОДТВЕРЖДЕНИЕ EMAIL (миграция 005, аудит Б15,
 mimir_external_counterparty_v1.md §5): после регистрации на адрес
@@ -69,7 +74,6 @@ BCRYPT_ROUNDS = int(os.getenv("BCRYPT_ROUNDS", "12"))
 
 LOGIN_WINDOW = timedelta(minutes=15)
 MAX_FAILURES_PER_EMAIL = 5
-MAX_FAILURES_PER_IP = 20
 
 CODE_LIFETIME = timedelta(minutes=15)
 MAX_CODE_ATTEMPTS = 5
@@ -211,16 +215,16 @@ class AuthStore:
         logger.info("Зарегистрирован пользователь: %s (%s)", user.email, user.user_id)
         return user
 
-    def login(self, email: str, password: str, ip: str | None = None) -> tuple[User, str]:
+    def login(self, email: str, password: str) -> tuple[User, str]:
         email = email.strip().lower()
-        self._check_throttle(email, ip)
+        self._check_throttle(email)
         user = self._user_by_email(email)
         if user is None or user.erased_at is not None or not _password_matches(user, password):
-            self._record_attempt(email, ip, succeeded=False)
+            self._record_attempt(email, succeeded=False)
             # Намеренно одна и та же ошибка для "нет юзера" и "неверный пароль",
             # чтобы не палить, какие email зарегистрированы.
             raise AuthError("Неверный email или пароль")
-        self._record_attempt(email, ip, succeeded=True)
+        self._record_attempt(email, succeeded=True)
         # Только после верного пароля: посторонний не узнает, что аккаунт
         # существует и закрыт.
         if user.login_disabled_at is not None:
@@ -284,16 +288,16 @@ class AuthStore:
 
     def change_password(
         self, user: User, current_password: str, new_password: str,
-        keep_token: str, ip: str | None = None,
+        keep_token: str,
     ) -> int:
         """Меняет пароль и завершает все ОСТАЛЬНЫЕ сессии пользователя
         (на случай, если старый пароль утёк и кто-то уже вошёл). Сессия
         keep_token, с которой меняли пароль, остаётся. Возвращает число
         завершённых сессий."""
-        self._check_throttle(user.email, ip)
+        self._check_throttle(user.email)
         fresh = self.user_by_id(user.user_id)  # хэш из БД, а не из кэша запроса
         if fresh is None or not _password_matches(fresh, current_password):
-            self._record_attempt(user.email, ip, succeeded=False)
+            self._record_attempt(user.email, succeeded=False)
             raise AuthError("Неверный текущий пароль")
         if len(new_password) < MIN_PASSWORD_LENGTH:
             raise AuthError(f"Пароль слишком короткий (мин. {MIN_PASSWORD_LENGTH} символов)")
@@ -383,14 +387,14 @@ class AuthStore:
 
     # --------- Защита от перебора ---------
 
-    def _record_attempt(self, email: str, ip: str | None, succeeded: bool) -> None:
+    def _record_attempt(self, email: str, succeeded: bool) -> None:
         with db.transaction() as conn:
             conn.execute(
-                "INSERT INTO login_attempts (email, ip, succeeded) VALUES (%s, %s, %s)",
-                (email, ip, succeeded),
+                "INSERT INTO login_attempts (email, succeeded) VALUES (%s, %s)",
+                (email, succeeded),
             )
 
-    def _check_throttle(self, email: str, ip: str | None) -> None:
+    def _check_throttle(self, email: str) -> None:
         with db.transaction() as conn:
             by_email = conn.execute(
                 """
@@ -404,25 +408,15 @@ class AuthStore:
                 """,
                 {"email": email, "window": LOGIN_WINDOW},
             ).fetchall()
-            by_ip = []
-            if ip is not None:
-                by_ip = conn.execute(
-                    "SELECT attempted_at FROM login_attempts "
-                    "WHERE ip = %s AND NOT succeeded AND attempted_at > now() - %s "
-                    "ORDER BY attempted_at",
-                    (ip, LOGIN_WINDOW),
-                ).fetchall()
             now = conn.execute("SELECT now() AS now").fetchone()["now"]
 
-        retry_after = 0
-        for rows, limit in ((by_email, MAX_FAILURES_PER_EMAIL), (by_ip, MAX_FAILURES_PER_IP)):
-            if len(rows) >= limit:
-                # Вход откроется, когда из окна выйдет столько старых
-                # неудач, чтобы их осталось меньше лимита.
-                unlock_at = rows[len(rows) - limit]["attempted_at"] + LOGIN_WINDOW
-                retry_after = max(retry_after, int((unlock_at - now).total_seconds()) + 1)
-        if retry_after > 0:
-            logger.warning("Вход временно заблокирован: email=%s ip=%s", email, ip)
+        limit = MAX_FAILURES_PER_EMAIL
+        if len(by_email) >= limit:
+            # Вход откроется, когда из окна выйдет столько старых неудач,
+            # чтобы их осталось меньше лимита.
+            unlock_at = by_email[len(by_email) - limit]["attempted_at"] + LOGIN_WINDOW
+            retry_after = int((unlock_at - now).total_seconds()) + 1
+            logger.warning("Вход временно заблокирован: email=%s", email)
             raise LoginThrottled(retry_after)
 
     def purge_old_login_attempts(self) -> int:

@@ -7,7 +7,13 @@ api/server.py — FastAPI-приложение, единая точка вход
 экземпляры сторов — api/deps.py, модели запросов/ответов — api/schemas.py.
 
 Запуск:
-    uvicorn api.server:app --host 0.0.0.0 --port 8000 --reload
+    uvicorn api.server:app --host 0.0.0.0 --port 8000 --reload --no-access-log
+
+ЖУРНАЛ ЗАПРОСОВ ВЫКЛЮЧЕН (аудит Б24, принцип «без IP»): uvicorn пишет
+адрес клиента в каждую строку журнала запросов. Флаг --no-access-log
+выключает его при запуске, а lifespan выключает ещё раз — на случай, если
+флаг забыли. Обратный прокси при деплое (шаг 6) тоже настраивается без
+записи адресов.
 """
 
 from __future__ import annotations
@@ -53,8 +59,18 @@ async def _purge_loop() -> None:
         await asyncio.sleep(PURGE_INTERVAL_SECONDS)
 
 
+ACCESS_LOGGER = "uvicorn.access"
+
+
+def disable_access_log() -> None:
+    """Выключает журнал запросов uvicorn: в нём IP-адрес клиента (Б24).
+    Вызывается при старте приложения, когда uvicorn уже настроил журналы."""
+    logging.getLogger(ACCESS_LOGGER).disabled = True
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    disable_access_log()
     if settings.mail.backend == "log":
         logger.warning(
             "MAIL_BACKEND=log: коды подтверждения email пишутся в лог, письма не "
@@ -99,4 +115,5 @@ if __name__ == "__main__":
         host=settings.server.host,
         port=settings.server.port,
         reload=settings.server.debug,
+        access_log=False,  # в журнале запросов — IP клиента (Б24)
     )
