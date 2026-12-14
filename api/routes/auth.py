@@ -3,10 +3,8 @@ api/routes/auth.py — регистрация, вход, выход, текущ�
 смена пароля. Пароли — bcrypt, сессии — 30 дней, перебор паролей
 ограничен (core/auth_store.py).
 
-IP клиента для ограничения попыток — request.client.host. За обратным
-прокси (Nginx) это будет адрес самого прокси, и лимит по IP станет общим
-для всех — uvicorn нужно запускать с --proxy-headers
---forwarded-allow-ips=<адрес прокси>, тогда здесь будет настоящий адрес.
+IP-адрес клиента сервер не читает и не записывает (аудит Б24): лимит
+неудачных входов — только по адресу почты.
 
 ПОДТВЕРЖДЕНИЕ EMAIL (аудит Б15): после регистрации на адрес уходит код из
 6 цифр; пока он не введён (POST /auth/verify-email), аккаунт может только
@@ -19,7 +17,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from api.deps import auth_store, get_current_user, get_current_user_unverified_ok, get_mailer
 from api.schemas import (
@@ -57,9 +55,9 @@ def register(req: RegisterRequest, mailer: Mailer = Depends(get_mailer)):
 
 
 @router.post("/auth/login", response_model=AuthResponse)
-def login(req: LoginRequest, request: Request):
+def login(req: LoginRequest):
     try:
-        user, token = auth_store.login(req.email, req.password, ip=_client_ip(request))
+        user, token = auth_store.login(req.email, req.password)
     except LoginThrottled as exc:
         raise HTTPException(
             status_code=429, detail=str(exc), headers={"Retry-After": str(exc.retry_after)},
@@ -117,7 +115,6 @@ def resend_verification_code(
 @router.post("/auth/password")
 def change_password(
     req: ChangePasswordRequest,
-    request: Request,
     authorization: str = Header(...),
     current_user: User = Depends(get_current_user),
 ):
@@ -128,7 +125,7 @@ def change_password(
     try:
         revoked = auth_store.change_password(
             current_user, req.current_password, req.new_password,
-            keep_token=token, ip=_client_ip(request),
+            keep_token=token,
         )
     except LoginThrottled as exc:
         raise HTTPException(
@@ -137,8 +134,3 @@ def change_password(
     except AuthError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"status": "password_changed", "other_sessions_revoked": revoked}
-
-
-def _client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
-
