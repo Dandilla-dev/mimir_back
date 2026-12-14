@@ -1,6 +1,7 @@
 """Подтверждение email (аудит Б15, mimir_external_counterparty_v1.md §5)."""
 
 from core import db
+from tests.conftest import DEVICE_KEY
 
 
 def _code_row(user_id):
@@ -16,7 +17,7 @@ def test_unverified_account_can_only_log_in_and_verify(api, client):
     me = client.get("/auth/me", headers=h)
     assert me.status_code == 200 and me.json()["email_verified"] is False
 
-    login = client.post("/auth/login", json={"email": "anna@example.com", "password": "password123"})
+    login = client.post("/auth/login", json={"email": "anna@example.com", "password": "password123", "device_key": DEVICE_KEY})
     assert login.status_code == 200 and login.json()["user"]["email_verified"] is False
 
     other, _ = api.register("boris@example.com")
@@ -126,5 +127,5 @@ def test_send_failure_does_not_cancel_registration(client, monkeypatch, mailer):
         raise ConnectionError("smtp down")
 
     monkeypatch.setattr(mailer, "send_verification_code", boom)
-    r = client.post("/auth/register", json={"email": "anna@example.com", "password": "password123"})
+    r = client.post("/auth/register", json={"email": "anna@example.com", "password": "password123", "device_key": DEVICE_KEY})
     assert r.status_code == 200 and r.json()["user"]["email_verified"] is False

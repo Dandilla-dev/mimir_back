@@ -162,7 +162,9 @@ def make_lookups_from_access_store(access_store, org_id: str, subject_user_id: s
     организации в целом, не per-контрагент/per-дело грант (такого понятия
     в системе нет)."""
     return ParserLookups(
-        is_device_registered=lambda device_id: access_store.is_device_registered(org_id, device_id),
+        is_device_registered=lambda device_id: access_store.is_device_allowed(
+            org_id, subject_user_id, device_id
+        ),
         has_legitimate_access=lambda user, resource: access_store.has_legitimate_access(
             org_id, subject_user_id
         ),

@@ -16,10 +16,13 @@ core/offboarding.py — исключение из организации, вых
   сотрудником со всей перепиской;
 - журналы не трогаются: moderation_decisions, isolation_decisions,
   role_changes, dlp_event_records остаются как есть, со ссылкой на
-  user_id, но имя, email и пароль аккаунта стёрты.
+  user_id, но имя, email и пароль аккаунта стёрты;
+- устройства входа, события аккаунта и события безопасности о человеке
+  стираются вместе с аккаунтом (шаг 2, блок 1, решение Р-1.8 — принцип
+  7 дней).
 
 Модуль собирает вместе сторы разных слоёв (организации, изоляция, вход,
-сообщения, модерация, контакты, доступ) — поэтому он отдельный, а не
+сообщения, модерация, контакты, доступ, события) — поэтому он отдельный, а не
 часть одного из них. Транспорт (api/routes/messages.py) его не знает.
 """
 
@@ -31,6 +34,7 @@ from core import db
 from core.access_store import AccessStore
 from core.auth_store import AuthStore
 from core.contacts_store import ContactsStore
+from core.events_store import EventsStore
 from core.isolation_store import IsolationStore
 from core.messages_store import MessagesStore
 from core.moderation_store import ModerationStore
@@ -51,6 +55,7 @@ class Offboarding:
         moderation_store: ModerationStore,
         contacts_store: ContactsStore,
         access_store: AccessStore,
+        events_store: EventsStore,
     ):
         self.org = org_store
         self.auth = auth_store
@@ -59,6 +64,7 @@ class Offboarding:
         self.moderation = moderation_store
         self.contacts = contacts_store
         self.access = access_store
+        self.events = events_store
 
     def remove(self, org_id: str, user_id: str, actor_user_id: str) -> Removal:
         """Исключить (actor != user) или выйти самому (actor == user).
@@ -98,6 +104,7 @@ class Offboarding:
             n_messages = self.messages.erase(message_ids)
             self.contacts.erase_user(user_id)
             self.access.revoke_all_for_user(user_id, removal.removed_by)
+            self.events.erase_user(user_id)
             self.org.finish_removal(removal.removal_id)
             self.auth.erase_account(user_id)
         logger.info(

@@ -1,13 +1,15 @@
 """
-core/mailer.py — отправка писем (сейчас только код подтверждения email,
-mimir_external_counterparty_v1.md §5).
+core/mailer.py — отправка писем: код подтверждения email
+(mimir_external_counterparty_v1.md §5) и уведомление о входе с нового
+устройства (claude/mimir_account_protection_v1.md §3.4).
 
 Два способа, выбираются MAIL_BACKEND в .env:
 - log  (по умолчанию) — письмо не отправляется, код пишется в лог
   сервера. Для разработки: подтвердить любой тестовый аккаунт, даже с
   выдуманным адресом, можно, просто посмотрев в лог. На боевом сервере
   так оставлять НЕЛЬЗЯ — коды окажутся в логах; при запуске сервер
-  предупреждает (api/server.py).
+  предупреждает (api/server.py). Уведомление о новом устройстве в этом
+  режиме тоже пишется в лог.
 - smtp — настоящая отправка через SMTP-сервер почтового провайдера
   (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM,
   SMTP_STARTTLS). Провайдер выбирается при деплое.
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import logging
 import smtplib
+from datetime import date
 from email.message import EmailMessage
 from typing import Protocol
 
@@ -35,8 +38,18 @@ BODY = (
 )
 
 
+NEW_DEVICE_SUBJECT = "Вход в Mimir с нового устройства"
+NEW_DEVICE_BODY = (
+    "В ваш аккаунт Mimir вошли с нового устройства: {device}, {day}.\n\n"
+    "Если это были вы — ничего делать не нужно.\n"
+    "Если нет — откройте список сеансов, закройте незнакомый и смените пароль.\n"
+)
+
+
 class Mailer(Protocol):
     def send_verification_code(self, email: str, code: str) -> None: ...
+
+    def send_new_device(self, email: str, device_name: str, day: date) -> None: ...
 
 
 class LogMailer:
@@ -44,6 +57,12 @@ class LogMailer:
 
     def send_verification_code(self, email: str, code: str) -> None:
         logger.warning("[MAIL_BACKEND=log] Код подтверждения для %s: %s", email, code)
+
+    def send_new_device(self, email: str, device_name: str, day: date) -> None:
+        logger.warning(
+            "[MAIL_BACKEND=log] Письмо о новом устройстве для %s: %s, %s",
+            email, device_name, day.isoformat(),
+        )
 
 
 class SmtpMailer:
@@ -53,18 +72,28 @@ class SmtpMailer:
         self._c = config
 
     def send_verification_code(self, email: str, code: str) -> None:
+        self._send(email, SUBJECT, BODY.format(code=code))
+        logger.info("Код подтверждения отправлен на %s", email)
+
+    def send_new_device(self, email: str, device_name: str, day: date) -> None:
+        self._send(
+            email, NEW_DEVICE_SUBJECT,
+            NEW_DEVICE_BODY.format(device=device_name, day=day.strftime("%d.%m.%Y")),
+        )
+        logger.info("Письмо о новом устройстве отправлено на %s", email)
+
+    def _send(self, email: str, subject: str, body: str) -> None:
         msg = EmailMessage()
-        msg["Subject"] = SUBJECT
+        msg["Subject"] = subject
         msg["From"] = self._c.smtp_from
         msg["To"] = email
-        msg.set_content(BODY.format(code=code))
+        msg.set_content(body)
         with smtplib.SMTP(self._c.smtp_host, self._c.smtp_port, timeout=10) as smtp:
             if self._c.smtp_starttls:
                 smtp.starttls()
             if self._c.smtp_user:
                 smtp.login(self._c.smtp_user, self._c.smtp_password or "")
             smtp.send_message(msg)
-        logger.info("Код подтверждения отправлен на %s", email)
 
 
 def make_mailer(config: MailConfig) -> Mailer:

@@ -36,13 +36,14 @@ def test_escalated_threat_is_held_with_anomaly_reasons(api, client, corp):
 
 def test_device_rule_ignores_incoming(api, client, corp):
     """Регрессия: правило "вложение с незарегистрированного устройства"
-    срабатывало и на входящих, где device_id — устройство отправителя."""
-    r = client.post(
-        "/messages/send",
-        data={"recipient_ids": [corp["emp"]], "text": "файл", "device_id": "ext-phone"},
-        files=DOCX,
-        headers=corp["h_ext"],
+    срабатывало и на входящих, где устройство — отправителя. Устройство
+    чужого для организации незнакомо и ею не проверяется — даже при
+    включённой политике «только рабочие устройства» (аудит Б25)."""
+    client.put(
+        f"/orgs/{corp['org']}/policy/work-devices-only", json={"enabled": True},
+        headers=corp["h_owner"],
     )
+    r = api.send(corp["h_ext"], [corp["emp"]], "файл", files=DOCX)
     assert r.status_code == 200
     incoming = [e for e in deps.dlp_events_store.list_for_message(r.json()["message_id"]) if e.is_incoming]
     assert incoming

@@ -5,7 +5,7 @@ import pytest
 
 from api import deps
 from core import db
-from tests.conftest import PASSWORD
+from tests.conftest import DEVICE_KEY, PASSWORD
 
 
 def _remove(client, corp, user_key, actor_headers):
@@ -13,7 +13,7 @@ def _remove(client, corp, user_key, actor_headers):
 
 
 def _login(client, email):
-    return client.post("/auth/login", json={"email": email, "password": PASSWORD})
+    return client.post("/auth/login", json={"email": email, "password": PASSWORD, "device_key": DEVICE_KEY})
 
 
 def _make_due(user_id):
@@ -49,7 +49,7 @@ def test_officer_removes_employee_access_closed_at_once(client, corp):
 
 def test_wrong_password_does_not_reveal_closed_account(client, corp):
     _remove(client, corp, "emp", corp["h_owner"])
-    r = client.post("/auth/login", json={"email": "emp@corp.com", "password": "wrong-password"})
+    r = client.post("/auth/login", json={"email": "emp@corp.com", "password": "wrong-password", "device_key": DEVICE_KEY})
     assert r.status_code == 401 and "закрыт" not in r.json()["detail"]
 
 
@@ -246,7 +246,7 @@ def test_erase_after_deadline(api, client, busy_emp):
 
     # Войти нельзя; адрес свободен; писать стёртому — как несуществующему.
     assert _login(client, "emp@corp.com").status_code == 401
-    assert client.post("/auth/register", json={"email": "emp@corp.com", "password": PASSWORD}).status_code == 200
+    assert client.post("/auth/register", json={"email": "emp@corp.com", "password": PASSWORD, "device_key": DEVICE_KEY}).status_code == 200
     assert api.send(c["h_emp2"], [c["emp"]], "ау").status_code == 400
     assert client.get(f"/orgs/{c['org']}/removals", headers=c["h_owner"]).json()["removals"] == []
 

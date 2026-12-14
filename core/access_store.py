@@ -20,12 +20,23 @@ mimir_architecture_v2.md §7 ("реестр устройств + роли дос
 
 --- Устройства (блок 5) ---
 
-"Зарегистрированное рабочее устройство" — просто пара (org_id, device_id),
-привязанная к user_id, кто её зарегистрировал (для пилота — только
-security_officer, самостоятельная регистрация сотрудником не
-предусмотрена: официальная политика "только
-корпоративные устройства" упомянута в mimir_dlp_features_v1.md блок 5 как
-рекомендация продукта клиентам).
+"Рабочее устройство" — устройство входа сотрудника (core/auth_store.py,
+миграция 011), которое security_officer внёс в реестр организации. С
+2026-12-14 (аудит Б25, claude/mimir_account_protection_v1.md §3.8):
+- офицер выбирает устройство из устройств входа сотрудника (device_id —
+  номер устройства входа), произвольную строку вписать нельзя — это
+  проверяет api/routes/org_dlp.py; самостоятельная регистрация
+  сотрудником не предусмотрена;
+- устройство отправителя берётся из сеанса, а не от клиента
+  (api/routes/messages.py);
+- правило "вложение с незарегистрированного устройства" работает только
+  при включённой политике организации "только рабочие устройства"
+  (organizations.work_devices_only, по умолчанию выключена) — см.
+  is_device_allowed(). Без политики после Б25 правило срабатывало бы на
+  каждом вложении в организациях, которые реестр не ведут;
+- реестр касается только своих сотрудников и только исходящих: устройства
+  участников других организаций и личных аккаунтов для организации
+  незнакомы и ею не проверяются.
 
 --- Легитимный доступ (блок 6) ---
 
@@ -184,13 +195,48 @@ class AccessStore:
             row["device_id"], org_id, remover_user_id,
         )
 
-    def is_device_registered(self, org_id: str, device_id: str) -> bool:
+    def is_device_registered(self, org_id: str, user_id: str, device_id: str) -> bool:
+        """Устройство внесено в реестр организации как рабочее устройство
+        ЭТОГО сотрудника."""
         with db.transaction() as conn:
             row = conn.execute(
-                "SELECT 1 FROM registered_devices WHERE org_id = %s AND device_id = %s "
-                "AND revoked_at IS NULL LIMIT 1",
-                (org_id, device_id.strip()),
+                "SELECT 1 FROM registered_devices WHERE org_id = %s AND user_id = %s "
+                "AND device_id = %s AND revoked_at IS NULL LIMIT 1",
+                (org_id, user_id, device_id),
             ).fetchone()
+        return row is not None
+
+    def is_device_allowed(self, org_id: str, user_id: str, device_id: str) -> bool:
+        """Для правила DLP: True — устройство не вызывает сигнала. При
+        выключенной политике «только рабочие устройства» — любое
+        устройство; при включённой — только рабочее устройство сотрудника."""
+        if not self.work_devices_only(org_id):
+            return True
+        return self.is_device_registered(org_id, user_id, device_id)
+
+    # --------- Политика «только рабочие устройства» ---------
+
+    def work_devices_only(self, org_id: str) -> bool:
+        with db.transaction() as conn:
+            row = conn.execute(
+                "SELECT work_devices_only FROM organizations WHERE org_id = %s", (org_id,),
+            ).fetchone()
+        return bool(row and row["work_devices_only"])
+
+    def set_work_devices_only(self, org_id: str, enabled: bool, actor_user_id: str) -> bool:
+        """Включает или выключает политику. Возвращает True, если значение
+        изменилось (тогда вызывающий записывает событие безопасности)."""
+        with db.transaction() as conn:
+            row = conn.execute(
+                "UPDATE organizations SET work_devices_only = %s "
+                "WHERE org_id = %s AND work_devices_only <> %s RETURNING org_id",
+                (enabled, org_id, enabled),
+            ).fetchone()
+        if row is not None:
+            logger.info(
+                "Политика «только рабочие устройства» %s: org=%s (изменил=%s)",
+                "включена" if enabled else "выключена", org_id, actor_user_id,
+            )
         return row is not None
 
     def list_devices(self, org_id: str) -> list[RegisteredDevice]:

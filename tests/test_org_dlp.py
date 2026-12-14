@@ -23,11 +23,12 @@ def test_only_officer_manages_dlp_bases(client, corp):
 
 def test_devices_and_grants(client, corp):
     org, h, emp = corp["org"], corp["h_owner"], corp["emp"]
-    d = client.post(f"/orgs/{org}/devices", json={"device_id": "dev-1", "user_id": emp}, headers=h)
+    dev = client.get(f"/orgs/{org}/members/{emp}/devices", headers=h).json()["devices"][0]["device_id"]
+    d = client.post(f"/orgs/{org}/devices", json={"device_id": dev, "user_id": emp}, headers=h)
     assert d.status_code == 200
-    assert client.post(f"/orgs/{org}/devices", json={"device_id": "dev-1", "user_id": emp}, headers=h).status_code == 400
+    assert client.post(f"/orgs/{org}/devices", json={"device_id": dev, "user_id": emp}, headers=h).status_code == 400
     client.delete(f"/orgs/{org}/devices/{d.json()['entry_id']}", headers=h)
-    assert client.post(f"/orgs/{org}/devices", json={"device_id": "dev-1", "user_id": emp}, headers=h).status_code == 200
+    assert client.post(f"/orgs/{org}/devices", json={"device_id": dev, "user_id": emp}, headers=h).status_code == 200
 
     g = client.post(f"/orgs/{org}/access/legitimate", json={"user_id": emp}, headers=h)
     assert client.post(f"/orgs/{org}/access/elevated", json={"user_id": emp}, headers=h).status_code == 200
