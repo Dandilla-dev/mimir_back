@@ -13,7 +13,7 @@ import logging
 
 from api.server import ACCESS_LOGGER
 from core import db
-from tests.conftest import PASSWORD
+from tests.conftest import DEVICE_KEY, PASSWORD
 
 
 def _columns(table: str) -> set[str]:
@@ -40,7 +40,7 @@ def test_no_table_has_an_ip_column():
 
 def test_login_attempt_stores_only_email_result_and_time(api, client):
     api.register("anna@example.com")
-    client.post("/auth/login", json={"email": "anna@example.com", "password": "wrong-pass"})
+    client.post("/auth/login", json={"email": "anna@example.com", "password": "wrong-pass", "device_key": DEVICE_KEY})
     with db.transaction() as conn:
         rows = conn.execute(
             "SELECT * FROM login_attempts WHERE email = 'anna@example.com' AND NOT succeeded"
@@ -54,8 +54,11 @@ def test_many_emails_from_one_client_are_not_locked_together(api, client):
     Каждый адрес по-прежнему закрывается после своих 5 неудач."""
     api.register("anna@example.com")
     for i in range(25):
-        client.post("/auth/login", json={"email": f"ghost{i}@example.com", "password": "wrong-pass"})
-    r = client.post("/auth/login", json={"email": "anna@example.com", "password": PASSWORD})
+        client.post(
+            "/auth/login",
+            json={"email": f"ghost{i}@example.com", "password": "wrong-pass", "device_key": DEVICE_KEY},
+        )
+    r = client.post("/auth/login", json={"email": "anna@example.com", "password": PASSWORD, "device_key": DEVICE_KEY})
     assert r.status_code == 200
 
 

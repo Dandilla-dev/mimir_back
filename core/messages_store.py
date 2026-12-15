@@ -87,7 +87,11 @@ class Message:
     text: str
     attachments: list[Attachment] = field(default_factory=list)
     sent_at: float = field(default_factory=time.time)
-    device_id: str | None = None  # устройство ОТПРАВИТЕЛЯ на момент отправки, см. docstring build_message()
+    # Устройство входа ОТПРАВИТЕЛЯ на момент отправки — определяет сервер по
+    # сеансу (аудит Б25), см. docstring build_message(). Внутреннее поле,
+    # наружу не отдаётся: получатель, в том числе из другой организации,
+    # не узнаёт ничего об устройствах отправителя.
+    device_id: str | None = None
     status: MessageStatus = MessageStatus.DELIVERED  # внутреннее поле, наружу не отдаётся
 
     def to_public_dict(self) -> dict:
@@ -98,7 +102,6 @@ class Message:
             "text": self.text,
             "attachments": [a.to_public_dict() for a in self.attachments],
             "sent_at": self.sent_at,
-            "device_id": self.device_id,
         }
 
 
@@ -160,11 +163,11 @@ class MessagesStore:
         вместе со store(): построить -> дать вызывающей стороне шанс
         проверить (DLP) -> store() с нужным статусом.
 
-        device_id — устройство ОТПРАВИТЕЛЯ на момент отправки (см.
-        Message.device_id). None — клиент не прислал идентификатор
-        устройства, тогда признак "устройство не зарегистрировано"
-        остаётся нейтральным (см. docstring
-        core/message_parser.RawMessage.device_id).
+        device_id — устройство входа ОТПРАВИТЕЛЯ на момент отправки (см.
+        Message.device_id): сервер берёт его из сеанса, клиент его не
+        присылает (аудит Б25). None — устройства нет (прямой вызов без
+        сеанса), тогда признак "устройство не зарегистрировано" остаётся
+        нейтральным (см. docstring core/message_parser.RawMessage.device_id).
 
         Несуществующие получатели — MessagesError (раньше пропускались
         молча; теперь message_recipients -> users это FOREIGN KEY)."""

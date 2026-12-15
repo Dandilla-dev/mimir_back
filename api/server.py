@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.deps import auth_store, messages_store, offboarding, settings
 from api.upload_limit import UploadLimitMiddleware
-from api.routes import auth, contacts, messages, moderation, org_dlp, orgs, users
+from api.routes import auth, contacts, messages, moderation, org_dlp, orgs, sessions, users
 from core import db
 
 logging.basicConfig(level=logging.INFO)
@@ -98,7 +98,7 @@ app.add_middleware(
 # Потолок тела POST /messages/send — до разбора формы (аудит, Б6).
 app.add_middleware(UploadLimitMiddleware, limits=lambda: settings.uploads)
 
-for module in (auth, users, contacts, messages, moderation, orgs, org_dlp):
+for module in (auth, sessions, users, contacts, messages, moderation, orgs, org_dlp):
     app.include_router(module.router)
 
 

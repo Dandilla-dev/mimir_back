@@ -8,6 +8,9 @@ api/schemas.py — модели запросов и ответов API (pydantic
 
 from __future__ import annotations
 
+from datetime import date
+from typing import Annotated
+
 from pydantic import BaseModel, EmailStr, Field
 
 from core.contacts_store import Contact
@@ -17,12 +20,19 @@ from core.moderation_decisions_store import ReviewerConfidence
 from core.org_store import Membership, Organization
 # --------- Схемы запросов/ответов ---------
 
+# Ключ устройства входа (claude/mimir_account_protection_v1.md §3.2):
+# случайная строка, которую создаёт и хранит браузер или приложение. Без
+# него вход и регистрация отклоняются (решение Р-1.1).
+DeviceKey = Annotated[str, Field(min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")]
+
+
 class RegisterRequest(BaseModel):
     email: EmailStr
     # Длину проверяет core/auth_store.py (MIN_PASSWORD_LENGTH) — одно
     # правило и один ответ для регистрации и смены пароля.
     password: str
     name: str = ""
+    device_key: DeviceKey
 
 
 class VerifyEmailRequest(BaseModel):
@@ -32,6 +42,7 @@ class VerifyEmailRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1)
+    device_key: DeviceKey
 
 
 class AuthResponse(BaseModel):
@@ -79,7 +90,6 @@ class MessageOut(BaseModel):
     text: str
     attachments: list[AttachmentOut]
     sent_at: float
-    device_id: str | None = None
 
 
 class MessagesListResponse(BaseModel):
@@ -315,6 +325,10 @@ class WhitelistListResponse(BaseModel):
 
 
 class RegisterDeviceRequest(BaseModel):
+    """Рабочее устройство: device_id — номер одного из устройств входа
+    этого сотрудника (GET /orgs/{org_id}/members/{user_id}/devices).
+    label — необязательная подпись; по умолчанию — название устройства."""
+
     device_id: str = Field(..., min_length=1)
     user_id: str = Field(..., min_length=1)
     label: str = ""
@@ -332,6 +346,69 @@ class DeviceOut(BaseModel):
 
 class DevicesListResponse(BaseModel):
     devices: list[DeviceOut]
+
+
+class WorkDevicesPolicy(BaseModel):
+    """Политика организации «только рабочие устройства» (аудит Б25)."""
+
+    enabled: bool
+
+
+# --------- Сеансы, устройства входа, события (шаг 2, блок 1) ---------
+# Даты — с точностью до дня (claude/mimir_account_protection_v1.md §3.2).
+
+
+class SessionOut(BaseModel):
+    session_id: str
+    device_id: str
+    device_name: str
+    created_on: date
+    last_used_on: date
+    expires_on: date
+    current: bool
+
+
+class SessionsListResponse(BaseModel):
+    sessions: list[SessionOut]
+
+
+class LoginDeviceOut(BaseModel):
+    """Устройство входа, как его видит офицер или владелец: название, дата
+    последнего входа и открыт ли сеанс. Больше ничего (§3.3)."""
+
+    device_id: str
+    name: str
+    last_login_on: date
+    has_open_session: bool
+
+
+class LoginDevicesListResponse(BaseModel):
+    devices: list[LoginDeviceOut]
+
+
+class AccountEventOut(BaseModel):
+    event_id: str
+    kind: str
+    occurred_on: date
+    device_name: str | None = None
+    actor_id: str | None = None
+
+
+class AccountEventsListResponse(BaseModel):
+    events: list[AccountEventOut]
+
+
+class SecurityEventOut(BaseModel):
+    event_id: str
+    kind: str
+    occurred_on: date
+    user_id: str | None = None
+    device_name: str | None = None
+    actor_id: str | None = None
+
+
+class SecurityEventsListResponse(BaseModel):
+    events: list[SecurityEventOut]
 
 
 class GrantAccessRequest(BaseModel):

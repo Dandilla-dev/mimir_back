@@ -18,6 +18,11 @@ mimir_layer_separation_v1.md.
 (UploadFile), recipient_ids — повторяющееся поле формы
 (recipient_ids=u2&recipient_ids=u3). Размер вложений ограничен
 (UPLOAD_MAX_* в .env): превышение — 413, ничего не сохраняется.
+
+Устройство отправителя определяет сервер — по сеансу, с которого пришёл
+запрос (аудит Б25). Поле device_id от клиента отклоняется (400): раньше
+сервер ему верил, и любой мог назвать зарегистрированное рабочее
+устройство, чтобы обойти правило DLP.
 """
 
 from __future__ import annotations
@@ -41,6 +46,10 @@ from core.messages_store import Attachment, MessagesError, MessageStatus
 
 router = APIRouter()
 
+DEVICE_FROM_CLIENT_DETAIL = (
+    "Устройство отправителя определяет сервер по сеансу — поле device_id не принимается"
+)
+
 
 @router.post("/messages/send", response_model=MessageOut | MessagePendingModerationOut)
 async def send_message(
@@ -51,12 +60,15 @@ async def send_message(
     current_user: User = Depends(get_current_user),
     gate: DeliveryGate | None = Depends(get_delivery_gate),
 ):
+    if device_id is not None:
+        raise HTTPException(status_code=400, detail=DEVICE_FROM_CLIENT_DETAIL)
     attachments = await _read_attachments(files)
 
     # Чтение файлов — асинхронное; всё остальное (запросы к БД) — в
     # отдельном потоке, чтобы не блокировать event loop на время запросов.
     return await run_in_threadpool(
-        _send_message_sync, current_user, recipient_ids, text, attachments, device_id, gate,
+        _send_message_sync, current_user, recipient_ids, text, attachments,
+        current_user.device_id, gate,
     )
 
 

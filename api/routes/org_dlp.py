@@ -4,6 +4,12 @@ security_officer: домены под наблюдением (блок 1), бе�
 (блок 2), реестр устройств (блок 5), согласованный доступ и повышенные
 права (блок 6), доверенные контрагенты (mimir_external_counterparty_v1.md
 §3). Удаление везде мягкое ([РЕШЕНИЕ 11]).
+
+Рабочие устройства (аудит Б25, claude/mimir_account_protection_v1.md
+§3.8): офицер выбирает устройство из устройств входа сотрудника своей
+организации — произвольную строку вписать нельзя. Правило DLP по
+устройству работает только при включённой политике «только рабочие
+устройства»; включение и выключение — событие безопасности с автором.
 """
 
 from __future__ import annotations
@@ -11,8 +17,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from api.deps import (
-    access_store, counterparties_store, get_current_user, require_security_officer,
-    watchlist_store,
+    access_store, auth_store, counterparties_store, events_store, get_current_user, org_store,
+    require_security_officer, watchlist_store,
 )
 from api.schemas import (
     AccessGrantOut,
@@ -31,10 +37,13 @@ from api.schemas import (
     WatchlistListResponse,
     WhitelistDomainOut,
     WhitelistListResponse,
+    WorkDevicesPolicy,
 )
 from core.access_store import AccessError
 from core.auth_store import User
+from core import db
 from core.counterparties_store import CounterpartiesError
+from core.events_store import WORK_DEVICES_POLICY_OFF, WORK_DEVICES_POLICY_ON
 from core.watchlist_store import WatchlistError
 
 router = APIRouter()
@@ -125,13 +134,22 @@ def remove_whitelisted_link_domain(
 def register_device(
     org_id: str, req: RegisterDeviceRequest, current_user: User = Depends(get_current_user)
 ):
-    """Блок 5 — зарегистрированное рабочее устройство. Для пилота
-    регистрирует только security_officer (самостоятельная регистрация
-    сотрудником не предусмотрена, см. docstring core/access_store.py)."""
+    """Блок 5 — рабочее устройство. Регистрирует только security_officer
+    (самостоятельная регистрация сотрудником не предусмотрена, см.
+    docstring core/access_store.py). Устройство — одно из устройств входа
+    сотрудника этой организации (аудит Б25)."""
     require_security_officer(org_id, current_user)
+    membership = org_store.get_active_membership(req.user_id)
+    if membership is None or membership.org_id != org_id:
+        raise HTTPException(status_code=400, detail="Пользователь не состоит в этой организации")
+    name = auth_store.device_name_of(req.user_id, req.device_id)
+    if name is None:
+        raise HTTPException(
+            status_code=400, detail="Это не устройство входа этого сотрудника",
+        )
     try:
         entry = access_store.register_device(
-            org_id, req.device_id, req.user_id, current_user.user_id, req.label
+            org_id, req.device_id, req.user_id, current_user.user_id, req.label or name,
         )
     except AccessError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -153,6 +171,29 @@ def unregister_device(org_id: str, entry_id: str, current_user: User = Depends(g
     except AccessError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"status": "removed"}
+
+
+@router.get("/orgs/{org_id}/policy/work-devices-only", response_model=WorkDevicesPolicy)
+def get_work_devices_policy(org_id: str, current_user: User = Depends(get_current_user)):
+    require_security_officer(org_id, current_user)
+    return WorkDevicesPolicy(enabled=access_store.work_devices_only(org_id))
+
+
+@router.put("/orgs/{org_id}/policy/work-devices-only", response_model=WorkDevicesPolicy)
+def set_work_devices_policy(
+    org_id: str, req: WorkDevicesPolicy, current_user: User = Depends(get_current_user),
+):
+    """Включено — вложение не с рабочего устройства даёт сигнал DLP
+    (аномалию); выключено (по умолчанию) — правило по устройству молчит."""
+    require_security_officer(org_id, current_user)
+    with db.transaction():
+        if access_store.set_work_devices_only(org_id, req.enabled, current_user.user_id):
+            events_store.add_security_event(
+                org_id,
+                WORK_DEVICES_POLICY_ON if req.enabled else WORK_DEVICES_POLICY_OFF,
+                actor_id=current_user.user_id,
+            )
+    return WorkDevicesPolicy(enabled=req.enabled)
 
 
 @router.post("/orgs/{org_id}/access/legitimate", response_model=AccessGrantOut)

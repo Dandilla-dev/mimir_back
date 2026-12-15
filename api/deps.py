@@ -10,7 +10,9 @@ api/deps.py — общее для всех маршрутов: экземпля�
 - require_hold_decision_access — кто разбирает удержание: организация из
   удержания (снимок, [РЕШЕНИЕ 7]); не отправитель; офицер; для
   привилегированного отправителя — и владелец или заместитель (аудит Б16);
-- require_owner_or_deputy   — владелец или его заместитель (роли, миграция 002).
+- require_owner_or_deputy   — владелец или его заместитель (роли, миграция 002);
+- require_sessions_authority — кто видит устройства человека и закрывает
+  его сеансы: лестница ролей (шаг 2, блок 1).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from core.counterparties_store import CounterpartiesStore
 from core.delivery_gate import DeliveryGate
 from core.dlp_events_store import DLPEventsStore
 from core.dlp_gate import DLPGate
+from core.events_store import EventsStore
 from core.mailer import Mailer, make_mailer
 from core.isolation_decisions_store import IsolationDecisionsStore
 from core.isolation_store import IsolationStore
@@ -49,9 +52,10 @@ watchlist_store = WatchlistStore()
 access_store = AccessStore()
 isolation_decisions_store = IsolationDecisionsStore()
 counterparties_store = CounterpartiesStore()
+events_store = EventsStore()
 offboarding = Offboarding(
     org_store, auth_store, isolation_store, messages_store, moderation_store,
-    contacts_store, access_store,
+    contacts_store, access_store, events_store,
 )
 mailer: Mailer = make_mailer(settings.mail)
 
@@ -255,4 +259,44 @@ def require_owner_or_deputy(org_id: str, current_user: User) -> None:
         raise HTTPException(
             status_code=403,
             detail="Только владелец организации или его заместитель может это сделать",
+        )
+
+
+def require_sessions_authority(org_id: str, target_user_id: str, current_user: User) -> None:
+    """Кто видит устройства человека и закрывает его сеансы
+    (claude/mimir_account_protection_v1.md §3.3, решение Р-1.5) — та же
+    лестница ролей, что для сброса пароля и второго фактора:
+    - сотрудника — security_officer его организации;
+    - офицера и заместителя — только владелец;
+    - владельца — никто: свои сеансы он видит и закрывает сам (/auth/sessions);
+    - себя через этот путь — никто;
+    - изолированный аккаунт — ничего.
+    Человек должен состоять в этой организации (действующее членство)."""
+    require_not_isolated(current_user)
+    if target_user_id == current_user.user_id:
+        raise HTTPException(
+            status_code=403, detail="Свои сеансы — в своём списке (/auth/sessions)",
+        )
+    membership = org_store.get_active_membership(target_user_id)
+    if membership is None or membership.org_id != org_id:
+        raise HTTPException(status_code=404, detail="Пользователь не состоит в этой организации")
+    if org_store.is_owner(target_user_id, org_id):
+        raise HTTPException(
+            status_code=403, detail="Устройства и сеансы владельца видит и закрывает только он сам",
+        )
+    target_privileged = (
+        org_store.is_security_officer(target_user_id, org_id)
+        or org_store.get_deputy(org_id) == target_user_id
+    )
+    if target_privileged:
+        if not org_store.is_owner(current_user.user_id, org_id):
+            raise HTTPException(
+                status_code=403,
+                detail="Устройства и сеансы офицера и заместителя — только у владельца",
+            )
+        return
+    if not org_store.is_security_officer(current_user.user_id, org_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Только security_officer этой организации может это сделать",
         )

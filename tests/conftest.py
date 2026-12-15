@@ -38,6 +38,9 @@ from core import db, message_bridge  # noqa: E402
 from core.migrate import migrate  # noqa: E402
 
 PASSWORD = "password123"
+# Ключ устройства по умолчанию: «тот же браузер» для всех входов в тестах.
+# Другое устройство — другой ключ (Api.login(..., device_key=...)).
+DEVICE_KEY = "test-device-key-0123456789abcdefghijklmnop"
 
 
 class FakeMailer:
@@ -46,9 +49,14 @@ class FakeMailer:
 
     def __init__(self):
         self.codes: dict[str, str] = {}
+        # Письма о новом устройстве: (адрес, название устройства).
+        self.new_devices: list[tuple[str, str]] = []
 
     def send_verification_code(self, email: str, code: str) -> None:
         self.codes[email] = code
+
+    def send_new_device(self, email: str, device_name: str, day) -> None:
+        self.new_devices.append((email, device_name))
 
 
 fake_mailer = FakeMailer()
@@ -75,6 +83,7 @@ def _clean_db():
         ]
         conn.execute(f"TRUNCATE {', '.join(tables)} CASCADE")
     fake_mailer.codes.clear()
+    fake_mailer.new_devices.clear()
     yield
 
 
@@ -127,7 +136,10 @@ class Api:
         """Регистрация. По умолчанию сразу подтверждает email кодом «из
         письма» (FakeMailer) — тем же путём, что пользователь. verify=False
         — оставить аккаунт неподтверждённым (tests/test_email_verification.py)."""
-        r = self.c.post("/auth/register", json={"email": email, "password": PASSWORD, "name": name})
+        r = self.c.post(
+            "/auth/register",
+            json={"email": email, "password": PASSWORD, "name": name, "device_key": DEVICE_KEY},
+        )
         assert r.status_code == 200, r.text
         body = r.json()
         headers = {"Authorization": f"Bearer {body['token']}"}
@@ -136,6 +148,19 @@ class Api:
             v = self.c.post("/auth/verify-email", json={"code": code}, headers=headers)
             assert v.status_code == 200, v.text
         return body["user"]["user_id"], headers
+
+    def login(
+        self, email: str, device_key: str = DEVICE_KEY, user_agent: str | None = None,
+    ) -> dict:
+        """Вход с устройства device_key; возвращает заголовки с токеном."""
+        extra = {"User-Agent": user_agent} if user_agent else {}
+        r = self.c.post(
+            "/auth/login",
+            json={"email": email, "password": PASSWORD, "device_key": device_key},
+            headers=extra,
+        )
+        assert r.status_code == 200, r.text
+        return {"Authorization": f"Bearer {r.json()['token']}"}
 
     def create_org(self, headers: dict, name: str = "Corp") -> str:
         r = self.c.post("/orgs", json={"name": name}, headers=headers)

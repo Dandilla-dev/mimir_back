@@ -16,12 +16,29 @@ core/auth_store.py — пользователи и сессионные токе
 регистрации.
 
 СЕССИИ: клиенту отдаётся сам токен, в БД хранится только его sha256
-([РЕШЕНИЕ 3]) — утечка дампа БД не даёт войти под чужой сессией. Токен
-действует SESSION_LIFETIME с момента входа (sessions.expires_at), потом
-нужен повторный вход. Просроченные строки чистит
-purge_expired_sessions() из той же фоновой задачи, что и стирание
+([РЕШЕНИЕ 3]) — утечка дампа БД не даёт войти под чужой сессией. Сеанс
+действует до конца SESSION_LIFETIME_DAYS-го дня после дня входа
+(sessions.expires_on), потом нужен повторный вход. Просроченные строки
+чистит purge_expired_sessions() из той же фоновой задачи, что и стирание
 отклонённых сообщений (api/server.py). Смена пароля завершает все
 остальные сессии пользователя — текущая (с которой меняли) остаётся.
+У сеанса есть публичный номер (session_id) — по нему человек видит и
+закрывает свои сеансы; токен в списках не показывается.
+
+УСТРОЙСТВА ВХОДА (миграция 011, шаг 2 блок 1, аудит Б12;
+claude/mimir_account_protection_v1.md §3.2–§3.3): браузер или приложение
+создаёт случайный ключ устройства и присылает его при входе. Ключ —
+секрет: в БД только его sha256 (key_hash), а в списках — свой случайный
+номер устройства (device_id). Устройство принадлежит аккаунту: один
+браузер у двух аккаунтов — два устройства. Название («Firefox, Linux») —
+из заголовка User-Agent, без версий (core/device_name.py). Устройство,
+которого у аккаунта ещё не было, — «новое»; кроме самого первого
+устройства аккаунта (регистрация — это всегда сам человек).
+
+ДАТЫ, А НЕ ВРЕМЯ: дата входа, последнего использования и срок сеанса
+хранятся с точностью до дня (utc_today() в БД) — по ним нельзя
+восстановить распорядок человека (модель угроз §4.0, решение 2).
+Последнее использование обновляется не чаще раза в день на сеанс.
 
 ПЕРЕБОР ПАРОЛЕЙ (миграции 003, 010): каждая попытка входа пишется в
 login_attempts — адрес почты, удачна ли, время. За LOGIN_WINDOW
@@ -56,7 +73,7 @@ import os
 import secrets
 import time
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 
 import bcrypt
 
@@ -66,7 +83,8 @@ logger = logging.getLogger("mimir.auth")
 
 
 MIN_PASSWORD_LENGTH = 8
-SESSION_LIFETIME = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS", "30")))
+# Сеанс живёт до конца N-го дня после дня входа (то есть N–N+1 суток).
+SESSION_LIFETIME_DAYS = int(os.getenv("SESSION_LIFETIME_DAYS", "30"))
 # Стоимость bcrypt (2^rounds итераций). 12 — разумно для сервера; автотесты
 # ставят 4, чтобы не ждать по ~0.3 с на каждую регистрацию.
 BCRYPT_ROUNDS = int(os.getenv("BCRYPT_ROUNDS", "12"))
@@ -118,6 +136,10 @@ class User:
     # стирания; erased_at — аккаунт стёрт (email, имя, пароль удалены).
     login_disabled_at: float | None = None
     erased_at: float | None = None
+    # Сеанс и устройство входа, с которых пришёл запрос. Заполняет только
+    # user_by_token(); у пользователя, найденного по id или email, — None.
+    session_id: str | None = None
+    device_id: str | None = None
 
     @property
     def email_verified(self) -> bool:
@@ -131,6 +153,38 @@ class User:
         """То же плюс то, что нужно знать только самому пользователю —
         подтверждён ли его email (ответы /auth/*)."""
         return {**self.to_public_dict(), "email_verified": self.email_verified}
+
+
+@dataclass
+class LoginResult:
+    """Итог успешного входа. new_device — устройство, которого у аккаунта
+    не было, и оно не первое (о нём уведомляют пользователя и офицера)."""
+
+    user: User
+    token: str
+    session_id: str
+    device_id: str
+    device_name: str
+    new_device: bool
+    day: date
+
+
+@dataclass
+class SessionInfo:
+    session_id: str
+    device_id: str
+    device_name: str
+    created_on: date
+    last_used_on: date
+    expires_on: date
+
+
+@dataclass
+class LoginDevice:
+    device_id: str
+    name: str
+    last_login_on: date
+    has_open_session: bool
 
 
 def _hash_password(password: str) -> str:
@@ -153,6 +207,12 @@ def _password_matches(user: "User", password: str) -> bool:
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _device_key_hash(device_key: str) -> str:
+    """Ключ устройства — длинная случайная строка, как токен: перебором
+    его не подобрать, поэтому хватает sha256 (bcrypt не нужен)."""
+    return hashlib.sha256(device_key.encode("utf-8")).hexdigest()
 
 
 def _row_to_user(row: dict) -> User:
@@ -215,7 +275,19 @@ class AuthStore:
         logger.info("Зарегистрирован пользователь: %s (%s)", user.email, user.user_id)
         return user
 
-    def login(self, email: str, password: str) -> tuple[User, str]:
+    def login(
+        self, email: str, password: str, device_key: str, device_name: str,
+        within=None,
+    ) -> LoginResult:
+        """Вход: пароль, затем сеанс на устройстве device_key. device_name —
+        название для нового устройства (core/device_name.py); у знакомого
+        устройства название не меняется.
+
+        within(result) — если передан, вызывается в той же транзакции, что
+        создаёт сеанс: события о новом устройстве (api/routes/auth.py)
+        записываются вместе с сеансом или не записываются вовсе. Иначе
+        сбой между ними оставил бы устройство «знакомым» без события — и о
+        нём не узнал бы никто."""
         email = email.strip().lower()
         self._check_throttle(email)
         user = self._user_by_email(email)
@@ -231,6 +303,8 @@ class AuthStore:
             raise AuthError(LOGIN_DISABLED_DETAIL)
 
         token = secrets.token_urlsafe(24)
+        session_id = secrets.token_hex(8)
+        key_hash = _device_key_hash(device_key)
         with db.transaction() as conn:
             if user.salt is not None:
                 # Пароль только что проверен по старой схеме — пересчитываем
@@ -240,24 +314,64 @@ class AuthStore:
                     (_hash_password(password), user.user_id),
                 )
                 logger.info("Хэш пароля переведён на bcrypt: %s", user.email)
-            conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at) "
-                "VALUES (%s, %s, now() + %s)",
-                (_token_hash(token), user.user_id, SESSION_LIFETIME),
+            had_devices = conn.execute(
+                "SELECT 1 FROM login_devices WHERE user_id = %s LIMIT 1", (user.user_id,),
+            ).fetchone() is not None
+            # Знакомое устройство — только дата входа; незнакомое —
+            # вставка. ON CONFLICT: два одновременных первых входа с одного
+            # ключа не падают на уникальности. inserted (xmax = 0) — строка
+            # только что создана.
+            device = conn.execute(
+                "INSERT INTO login_devices (device_id, user_id, key_hash, name) "
+                "VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (user_id, key_hash) DO UPDATE SET last_login_on = utc_today() "
+                "RETURNING device_id, name, (xmax = 0) AS inserted",
+                (secrets.token_hex(8), user.user_id, key_hash, device_name),
+            ).fetchone()
+            # Первое устройство аккаунта — не «новое»: это регистрация.
+            new_device = device["inserted"] and had_devices
+            day = conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, session_id, device_id, expires_on) "
+                "VALUES (%s, %s, %s, %s, utc_today() + %s::integer) RETURNING created_on",
+                (_token_hash(token), user.user_id, session_id, device["device_id"],
+                 SESSION_LIFETIME_DAYS),
+            ).fetchone()["created_on"]
+            result = LoginResult(
+                user=user, token=token, session_id=session_id,
+                device_id=device["device_id"], device_name=device["name"],
+                new_device=new_device, day=day,
             )
+            if within is not None:
+                within(result)
         logger.info("Вход выполнен: %s", user.email)
-        return user, token
+        return result
 
     def user_by_token(self, token: str) -> User | None:
+        """Пользователь по токену действующего сеанса, с номерами сеанса
+        и устройства. Заодно отмечает последнее использование сеанса —
+        не чаще раза в день (UPDATE без совпадений ничего не пишет)."""
+        token_hash = _token_hash(token)
         with db.transaction() as conn:
+            conn.execute(
+                "UPDATE sessions SET last_used_on = utc_today() "
+                "WHERE token_hash = %s AND last_used_on < utc_today() "
+                "AND expires_on >= utc_today()",
+                (token_hash,),
+            )
             row = conn.execute(
-                f"SELECT {', '.join('u.' + c for c in _USER_COLUMNS.split(', '))} "
+                f"SELECT {', '.join('u.' + c for c in _USER_COLUMNS.split(', '))}, "
+                "s.session_id, s.device_id "
                 "FROM sessions s JOIN users u ON u.user_id = s.user_id "
-                "WHERE s.token_hash = %s AND (s.expires_at IS NULL OR s.expires_at > now()) "
+                "WHERE s.token_hash = %s AND s.expires_on >= utc_today() "
                 "AND u.login_disabled_at IS NULL AND u.erased_at IS NULL",
-                (_token_hash(token),),
+                (token_hash,),
             ).fetchone()
-        return _row_to_user(row) if row else None
+        if row is None:
+            return None
+        user = _row_to_user(row)
+        user.session_id = row["session_id"]
+        user.device_id = row["device_id"]
+        return user
 
     def user_by_id(self, user_id: str) -> User | None:
         """Нужен мосту (core/message_bridge.py) — чтобы превратить внутренний
@@ -283,6 +397,73 @@ class AuthStore:
     def logout(self, token: str) -> None:
         with db.transaction() as conn:
             conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
+
+    # --------- Сеансы и устройства входа (шаг 2, блок 1) ---------
+
+    def list_sessions(self, user_id: str) -> list[SessionInfo]:
+        """Действующие сеансы пользователя, свежие первыми."""
+        with db.transaction() as conn:
+            rows = conn.execute(
+                "SELECT s.session_id, s.device_id, d.name AS device_name, s.created_on, "
+                "s.last_used_on, s.expires_on "
+                "FROM sessions s JOIN login_devices d ON d.device_id = s.device_id "
+                "WHERE s.user_id = %s AND s.expires_on >= utc_today() "
+                "ORDER BY s.created_on DESC, s.session_id",
+                (user_id,),
+            ).fetchall()
+        return [SessionInfo(**r) for r in rows]
+
+    def close_session(self, user_id: str, session_id: str) -> bool:
+        """Закрывает один свой сеанс. False — такого сеанса у пользователя
+        нет (чужой номер не отличается от несуществующего)."""
+        with db.transaction() as conn:
+            cur = conn.execute(
+                "DELETE FROM sessions WHERE user_id = %s AND session_id = %s",
+                (user_id, session_id),
+            )
+            closed = cur.rowcount
+        return closed > 0
+
+    def close_other_sessions(self, user_id: str, keep_session_id: str) -> int:
+        """Закрывает все сеансы пользователя, кроме keep_session_id.
+        Возвращает число закрытых."""
+        with db.transaction() as conn:
+            cur = conn.execute(
+                "DELETE FROM sessions WHERE user_id = %s AND session_id <> %s",
+                (user_id, keep_session_id),
+            )
+            return cur.rowcount
+
+    def close_all_sessions(self, user_id: str) -> int:
+        """Закрывает все сеансы пользователя (действие по праву роли,
+        api/routes/sessions.py). Возвращает число закрытых."""
+        with db.transaction() as conn:
+            cur = conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            return cur.rowcount
+
+    def list_devices(self, user_id: str) -> list[LoginDevice]:
+        """Все устройства входа пользователя — и те, где он давно не
+        входил: название, дата последнего входа, открыт ли сеанс."""
+        with db.transaction() as conn:
+            rows = conn.execute(
+                "SELECT d.device_id, d.name, d.last_login_on, EXISTS ("
+                "  SELECT 1 FROM sessions s WHERE s.device_id = d.device_id "
+                "  AND s.expires_on >= utc_today()) AS has_open_session "
+                "FROM login_devices d WHERE d.user_id = %s "
+                "ORDER BY d.last_login_on DESC, d.first_login_on DESC, d.device_id",
+                (user_id,),
+            ).fetchall()
+        return [LoginDevice(**r) for r in rows]
+
+    def device_name_of(self, user_id: str, device_id: str) -> str | None:
+        """Название устройства, если оно принадлежит пользователю; иначе
+        None (реестр рабочих устройств, аудит Б25)."""
+        with db.transaction() as conn:
+            row = conn.execute(
+                "SELECT name FROM login_devices WHERE user_id = %s AND device_id = %s",
+                (user_id, device_id),
+            ).fetchone()
+        return row["name"] if row else None
 
     # --------- Смена пароля ---------
 
@@ -432,7 +613,7 @@ class AuthStore:
         просроченные токены и так не работают (user_by_token проверяет
         expires_at) — это только уборка таблицы."""
         with db.transaction() as conn:
-            cur = conn.execute("DELETE FROM sessions WHERE expires_at <= now()")
+            cur = conn.execute("DELETE FROM sessions WHERE expires_on < utc_today()")
             count = cur.rowcount
         if count:
             logger.info("Удалено просроченных сессий: %d", count)
@@ -463,9 +644,9 @@ class AuthStore:
             )
 
     def erase_account(self, user_id: str) -> None:
-        """Стирает данные аккаунта: email, имя, пароль, сессии, коды
-        подтверждения, попытки входа. Строка users остаётся — на неё
-        ссылаются журналы, которые не трогаются (миграция 008)."""
+        """Стирает данные аккаунта: email, имя, пароль, сессии, устройства
+        входа, коды подтверждения, попытки входа. Строка users остаётся —
+        на неё ссылаются журналы, которые не трогаются (миграция 008)."""
         with db.transaction() as conn:
             row = conn.execute(
                 "SELECT email FROM users WHERE user_id = %s AND erased_at IS NULL", (user_id,),
@@ -473,6 +654,7 @@ class AuthStore:
             if row is None:
                 return
             conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            conn.execute("DELETE FROM login_devices WHERE user_id = %s", (user_id,))
             conn.execute("DELETE FROM email_verification_codes WHERE user_id = %s", (user_id,))
             conn.execute("DELETE FROM login_attempts WHERE email = %s", (row["email"],))
             conn.execute(
