@@ -78,6 +78,8 @@ from datetime import date, timedelta
 import bcrypt
 
 from core import db
+from core.events_store import ATTEMPTS_EXHAUSTED, EventsStore
+from core.two_factor import TwoFactorStore
 
 logger = logging.getLogger("mimir.auth")
 
@@ -97,9 +99,19 @@ CODE_LIFETIME = timedelta(minutes=15)
 MAX_CODE_ATTEMPTS = 5
 RESEND_INTERVAL = timedelta(seconds=60)
 
+# Временный пропуск между паролем и кодом (§3.5).
+LOGIN_PASS_LIFETIME = timedelta(minutes=5)
+
 
 class AuthError(Exception):
-    """Ошибка регистрации/логина (email занят, неверный пароль и т.д.)."""
+    """Ошибка регистрации/логина (email занят, неверный пароль и т.д.).
+    exhausted_user — эта неудача исчерпала лимит попыток, и аккаунту
+    поставлена отметка «пароль надо сменить»: маршрут отправляет письмо.
+    Ответ клиенту от этого не меняется."""
+
+    def __init__(self, message: str, exhausted_user: "User | None" = None):
+        super().__init__(message)
+        self.exhausted_user = exhausted_user
 
 
 class LoginThrottled(AuthError):
@@ -136,6 +148,13 @@ class User:
     # стирания; erased_at — аккаунт стёрт (email, имя, пароль удалены).
     login_disabled_at: float | None = None
     erased_at: float | None = None
+    # Миграция 012 (Р-Б2.3): попытки входа исчерпаны — открыта только
+    # смена пароля.
+    must_change_password: bool = False
+    # Заполняет только user_by_token(): включён ли второй фактор и состоит
+    # ли человек в организации (рабочий аккаунт — второй фактор обязателен).
+    two_factor_enabled: bool = False
+    in_org: bool = False
     # Сеанс и устройство входа, с которых пришёл запрос. Заполняет только
     # user_by_token(); у пользователя, найденного по id или email, — None.
     session_id: str | None = None
@@ -149,10 +168,22 @@ class User:
         """Данные о пользователе, безопасные для отдачи клиенту (без хэша/соли)."""
         return {"user_id": self.user_id, "email": self.email, "name": self.name}
 
+    @property
+    def two_factor_required(self) -> bool:
+        """Рабочему аккаунту второй фактор обязателен (Р-Б2.1)."""
+        return self.in_org
+
     def to_self_dict(self) -> dict:
-        """То же плюс то, что нужно знать только самому пользователю —
-        подтверждён ли его email (ответы /auth/*)."""
-        return {**self.to_public_dict(), "email_verified": self.email_verified}
+        """То же плюс то, что нужно знать только самому пользователю: какой
+        экран показать — ввод кода из письма, настройка второго фактора,
+        смена пароля или основной (ответы /auth/*)."""
+        return {
+            **self.to_public_dict(),
+            "email_verified": self.email_verified,
+            "two_factor_enabled": self.two_factor_enabled,
+            "two_factor_required": self.two_factor_required,
+            "must_change_password": self.must_change_password,
+        }
 
 
 @dataclass
@@ -167,6 +198,17 @@ class LoginResult:
     device_name: str
     new_device: bool
     day: date
+    # Второй шаг пройден резервным кодом (о нём — событие и письмо).
+    used_backup_code: bool = False
+
+
+@dataclass
+class SecondFactorRequired:
+    """Итог первого шага входа, когда включён второй фактор: временный
+    пропуск (отдаётся клиенту, в БД — sha256) и сколько он живёт."""
+
+    pass_token: str
+    expires_in: int
 
 
 @dataclass
@@ -226,12 +268,13 @@ def _row_to_user(row: dict) -> User:
         email_verified_at=db.from_db_time(row["email_verified_at"]),
         login_disabled_at=db.from_db_time(row["login_disabled_at"]),
         erased_at=db.from_db_time(row["erased_at"]),
+        must_change_password=row["must_change_password"],
     )
 
 
 _USER_COLUMNS = (
     "user_id, email, name, password_hash, salt, created_at, email_verified_at, "
-    "login_disabled_at, erased_at"
+    "login_disabled_at, erased_at, must_change_password"
 )
 
 LOGIN_DISABLED_DETAIL = "Доступ к аккаунту закрыт: вы больше не состоите в организации"
@@ -245,6 +288,10 @@ def erased_email(user_id: str) -> str:
 
 class AuthStore:
     """Реестр пользователей и токенов сессий — PostgreSQL."""
+
+    def __init__(self, two_factor: TwoFactorStore, events: EventsStore | None = None):
+        self.two_factor = two_factor
+        self._events = events or EventsStore()
 
     def register(self, email: str, password: str, name: str = "") -> User:
         email = email.strip().lower()
@@ -278,10 +325,14 @@ class AuthStore:
     def login(
         self, email: str, password: str, device_key: str, device_name: str,
         within=None,
-    ) -> LoginResult:
-        """Вход: пароль, затем сеанс на устройстве device_key. device_name —
+    ) -> "LoginResult | SecondFactorRequired":
+        """Первый шаг входа: пароль и устройство device_key. device_name —
         название для нового устройства (core/device_name.py); у знакомого
         устройства название не меняется.
+
+        Если второй фактор включён — SecondFactorRequired с временным
+        пропуском; сеанс откроет complete_second_factor(). Иначе — сеанс
+        сразу (LoginResult).
 
         within(result) — если передан, вызывается в той же транзакции, что
         создаёт сеанс: события о новом устройстве (api/routes/auth.py)
@@ -292,28 +343,84 @@ class AuthStore:
         self._check_throttle(email)
         user = self._user_by_email(email)
         if user is None or user.erased_at is not None or not _password_matches(user, password):
-            self._record_attempt(email, succeeded=False)
             # Намеренно одна и та же ошибка для "нет юзера" и "неверный пароль",
             # чтобы не палить, какие email зарегистрированы.
-            raise AuthError("Неверный email или пароль")
-        self._record_attempt(email, succeeded=True)
+            self._fail(email, "Неверный email или пароль")
         # Только после верного пароля: посторонний не узнает, что аккаунт
         # существует и закрыт.
         if user.login_disabled_at is not None:
+            self._record_attempt(email, succeeded=True)
             raise AuthError(LOGIN_DISABLED_DETAIL)
-
-        token = secrets.token_urlsafe(24)
-        session_id = secrets.token_hex(8)
-        key_hash = _device_key_hash(device_key)
-        with db.transaction() as conn:
-            if user.salt is not None:
-                # Пароль только что проверен по старой схеме — пересчитываем
-                # хэш в bcrypt, пока открытый пароль у нас в руках.
+        if user.salt is not None:
+            # Пароль только что проверен по старой схеме — пересчитываем
+            # хэш в bcrypt, пока открытый пароль у нас в руках.
+            with db.transaction() as conn:
                 conn.execute(
                     "UPDATE users SET password_hash = %s, salt = NULL WHERE user_id = %s",
                     (_hash_password(password), user.user_id),
                 )
-                logger.info("Хэш пароля переведён на bcrypt: %s", user.email)
+            logger.info("Хэш пароля переведён на bcrypt: %s", user.email)
+
+        key_hash = _device_key_hash(device_key)
+        if self.two_factor.is_enabled(user.user_id):
+            # Удачей это не считается: счётчик неудач обнуляет только
+            # полный вход, иначе коды можно было бы перебирать бесконечно.
+            pass_token = secrets.token_urlsafe(24)
+            with db.transaction() as conn:
+                conn.execute(
+                    "INSERT INTO login_passes (pass_hash, user_id, key_hash, device_name, "
+                    "expires_at) VALUES (%s, %s, %s, %s, now() + %s)",
+                    (_token_hash(pass_token), user.user_id, key_hash, device_name,
+                     LOGIN_PASS_LIFETIME),
+                )
+            return SecondFactorRequired(
+                pass_token=pass_token, expires_in=int(LOGIN_PASS_LIFETIME.total_seconds()),
+            )
+
+        self._record_attempt(email, succeeded=True)
+        return self._open_session(user, key_hash, device_name, within)
+
+    def complete_second_factor(self, pass_token: str, code: str, within=None) -> LoginResult:
+        """Второй шаг входа: пропуск и код из приложения или резервный код.
+        Неверный код — неудача, как неверный пароль; пропуск при этом
+        остаётся до своего срока. Верный — пропуск удаляется, сеанс
+        открывается на устройстве первого шага."""
+        with db.transaction() as conn:
+            row = conn.execute(
+                "SELECT user_id, key_hash, device_name FROM login_passes "
+                "WHERE pass_hash = %s AND expires_at > now()",
+                (_token_hash(pass_token),),
+            ).fetchone()
+        if row is None:
+            raise AuthError("Пропуск истёк или недействителен — войдите заново")
+        user = self.user_by_id(row["user_id"])
+        if user is None or user.erased_at is not None or user.login_disabled_at is not None:
+            raise AuthError("Пропуск истёк или недействителен — войдите заново")
+        self._check_throttle(user.email)
+        via = self.two_factor.verify(user.user_id, code)
+        if via is None:
+            self._fail(user.email, "Неверный код")
+        with db.transaction() as conn:
+            cur = conn.execute(
+                "DELETE FROM login_passes WHERE pass_hash = %s", (_token_hash(pass_token),),
+            )
+            if cur.rowcount == 0:
+                # Тот же пропуск только что использован параллельным запросом.
+                raise AuthError("Пропуск истёк или недействителен — войдите заново")
+            self._record_attempt(user.email, succeeded=True)
+            result = self._open_session(
+                user, row["key_hash"], row["device_name"], within,
+                used_backup_code=(via == "backup"),
+            )
+        return result
+
+    def _open_session(
+        self, user: User, key_hash: str, device_name: str, within,
+        used_backup_code: bool = False,
+    ) -> LoginResult:
+        token = secrets.token_urlsafe(24)
+        session_id = secrets.token_hex(8)
+        with db.transaction() as conn:
             had_devices = conn.execute(
                 "SELECT 1 FROM login_devices WHERE user_id = %s LIMIT 1", (user.user_id,),
             ).fetchone() is not None
@@ -339,12 +446,28 @@ class AuthStore:
             result = LoginResult(
                 user=user, token=token, session_id=session_id,
                 device_id=device["device_id"], device_name=device["name"],
-                new_device=new_device, day=day,
+                new_device=new_device, day=day, used_backup_code=used_backup_code,
             )
             if within is not None:
                 within(result)
         logger.info("Вход выполнен: %s", user.email)
         return result
+
+    def check_password(self, user: User, password: str) -> None:
+        """Пароль для действий над своей защитой (включить или выключить
+        второй фактор, новые резервные коды). Неверный — неудача входа:
+        иначе пароль перебирали бы через украденный сеанс."""
+        self._check_throttle(user.email)
+        fresh = self.user_by_id(user.user_id)
+        if fresh is None or not _password_matches(fresh, password):
+            self._fail(user.email, "Неверный пароль")
+
+    def record_code_failure(self, user: User) -> None:
+        """Неверный код в действии над своей защитой — неудача входа."""
+        self._fail(user.email, "Неверный код")
+
+    def check_throttle(self, user: User) -> None:
+        self._check_throttle(user.email)
 
     def user_by_token(self, token: str) -> User | None:
         """Пользователь по токену действующего сеанса, с номерами сеанса
@@ -360,7 +483,11 @@ class AuthStore:
             )
             row = conn.execute(
                 f"SELECT {', '.join('u.' + c for c in _USER_COLUMNS.split(', '))}, "
-                "s.session_id, s.device_id "
+                "s.session_id, s.device_id, "
+                "EXISTS (SELECT 1 FROM two_factor_totp t WHERE t.user_id = u.user_id "
+                "  AND t.confirmed) AS two_factor_enabled, "
+                "EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.user_id "
+                "  AND m.status = 'approved') AS in_org "
                 "FROM sessions s JOIN users u ON u.user_id = s.user_id "
                 "WHERE s.token_hash = %s AND s.expires_on >= utc_today() "
                 "AND u.login_disabled_at IS NULL AND u.erased_at IS NULL",
@@ -371,6 +498,8 @@ class AuthStore:
         user = _row_to_user(row)
         user.session_id = row["session_id"]
         user.device_id = row["device_id"]
+        user.two_factor_enabled = row["two_factor_enabled"]
+        user.in_org = row["in_org"]
         return user
 
     def user_by_id(self, user_id: str) -> User | None:
@@ -473,21 +602,22 @@ class AuthStore:
     ) -> int:
         """Меняет пароль и завершает все ОСТАЛЬНЫЕ сессии пользователя
         (на случай, если старый пароль утёк и кто-то уже вошёл). Сессия
-        keep_token, с которой меняли пароль, остаётся. Возвращает число
-        завершённых сессий."""
+        keep_token, с которой меняли пароль, остаётся. Снимает отметку
+        «пароль надо сменить». Возвращает число завершённых сессий."""
         self._check_throttle(user.email)
         fresh = self.user_by_id(user.user_id)  # хэш из БД, а не из кэша запроса
         if fresh is None or not _password_matches(fresh, current_password):
-            self._record_attempt(user.email, succeeded=False)
-            raise AuthError("Неверный текущий пароль")
+            self._fail(user.email, "Неверный текущий пароль")
         if len(new_password) < MIN_PASSWORD_LENGTH:
             raise AuthError(f"Пароль слишком короткий (мин. {MIN_PASSWORD_LENGTH} символов)")
         if new_password == current_password:
             raise AuthError("Новый пароль совпадает с текущим")
 
         with db.transaction() as conn:
+            # Смена пароля снимает отметку «пароль надо сменить» (Р-Б2.3).
             conn.execute(
-                "UPDATE users SET password_hash = %s, salt = NULL WHERE user_id = %s",
+                "UPDATE users SET password_hash = %s, salt = NULL, must_change_password = false "
+                "WHERE user_id = %s",
                 (_hash_password(new_password), user.user_id),
             )
             cur = conn.execute(
@@ -575,6 +705,47 @@ class AuthStore:
                 (email, succeeded),
             )
 
+    def _fail(self, email: str, message: str) -> None:
+        """Записывает неудачу и поднимает AuthError(message). Если этой
+        неудачей исчерпан лимит — отметка «пароль надо сменить» и событие
+        аккаунта в той же транзакции (Р-Б2.3); пользователь — в
+        AuthError.exhausted_user, чтобы маршрут отправил письмо. Ответ
+        клиенту тот же, что при обычной неудаче: по нему не узнать, есть ли
+        такой аккаунт."""
+        exhausted: User | None = None
+        with db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO login_attempts (email, succeeded) VALUES (%s, false)", (email,),
+            )
+            if len(self._recent_failures(conn, email)) >= MAX_FAILURES_PER_EMAIL:
+                row = conn.execute(
+                    "UPDATE users SET must_change_password = true "
+                    "WHERE email = %s AND NOT must_change_password AND erased_at IS NULL "
+                    "RETURNING user_id",
+                    (email,),
+                ).fetchone()
+                if row is not None:
+                    self._events.add_account_event(row["user_id"], ATTEMPTS_EXHAUSTED)
+                    exhausted = self._user_by_email(email)
+        if exhausted is not None:
+            logger.warning("Попытки входа исчерпаны, нужна смена пароля: %s", email)
+        raise AuthError(message, exhausted_user=exhausted)
+
+    @staticmethod
+    def _recent_failures(conn, email: str) -> list[dict]:
+        return conn.execute(
+            """
+            SELECT attempted_at FROM login_attempts
+            WHERE email = %(email)s AND NOT succeeded
+              AND attempted_at > now() - %(window)s
+              AND attempted_at > COALESCE(
+                  (SELECT max(attempted_at) FROM login_attempts
+                   WHERE email = %(email)s AND succeeded), '-infinity')
+            ORDER BY attempted_at
+            """,
+            {"email": email, "window": LOGIN_WINDOW},
+        ).fetchall()
+
     def _check_throttle(self, email: str) -> None:
         with db.transaction() as conn:
             by_email = conn.execute(
@@ -619,6 +790,26 @@ class AuthStore:
             logger.info("Удалено просроченных сессий: %d", count)
         return count
 
+    def purge_expired_passes(self) -> int:
+        """Удаляет просроченные временные пропуска (они и так не работают)."""
+        with db.transaction() as conn:
+            cur = conn.execute("DELETE FROM login_passes WHERE expires_at <= now()")
+            return cur.rowcount
+
+    # --------- Второй фактор: сброс по праву роли ---------
+
+    def reset_two_factor(self, user_id: str) -> bool:
+        """Сброс по лестнице ролей (api/routes/two_factor.py): секрет и
+        резервные коды удаляются, все сеансы и пропуска закрываются. False —
+        второй фактор не был включён (ничего не изменено)."""
+        with db.transaction():
+            if not self.two_factor.remove(user_id):
+                return False
+            with db.transaction() as conn:
+                conn.execute("DELETE FROM login_passes WHERE user_id = %s", (user_id,))
+                conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        return True
+
     # --------- Исключение из организации и стирание (Б19) ---------
 
     def disable_login(self, user_id: str) -> int:
@@ -631,6 +822,7 @@ class AuthStore:
                 "WHERE user_id = %s AND login_disabled_at IS NULL",
                 (user_id,),
             )
+            conn.execute("DELETE FROM login_passes WHERE user_id = %s", (user_id,))
             cur = conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
             return cur.rowcount
 
@@ -644,8 +836,8 @@ class AuthStore:
             )
 
     def erase_account(self, user_id: str) -> None:
-        """Стирает данные аккаунта: email, имя, пароль, сессии, устройства
-        входа, коды подтверждения, попытки входа. Строка users остаётся —
+        """Стирает данные аккаунта: email, имя, пароль, сессии, пропуска,
+        устройства входа, второй фактор, коды подтверждения, попытки входа. Строка users остаётся —
         на неё ссылаются журналы, которые не трогаются (миграция 008)."""
         with db.transaction() as conn:
             row = conn.execute(
@@ -654,12 +846,15 @@ class AuthStore:
             if row is None:
                 return
             conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            conn.execute("DELETE FROM login_passes WHERE user_id = %s", (user_id,))
             conn.execute("DELETE FROM login_devices WHERE user_id = %s", (user_id,))
+            self.two_factor.remove(user_id)
             conn.execute("DELETE FROM email_verification_codes WHERE user_id = %s", (user_id,))
             conn.execute("DELETE FROM login_attempts WHERE email = %s", (row["email"],))
             conn.execute(
                 "UPDATE users SET email = %s, name = '', password_hash = '', salt = NULL, "
-                "email_verified_at = NULL, erased_at = now() WHERE user_id = %s",
+                "email_verified_at = NULL, must_change_password = false, erased_at = now() "
+                "WHERE user_id = %s",
                 (erased_email(user_id), user_id),
             )
 

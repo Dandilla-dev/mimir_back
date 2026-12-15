@@ -1,7 +1,8 @@
 """
 core/mailer.py — отправка писем: код подтверждения email
-(mimir_external_counterparty_v1.md §5) и уведомление о входе с нового
-устройства (claude/mimir_account_protection_v1.md §3.4).
+(mimir_external_counterparty_v1.md §5), уведомления о входе с нового
+устройства, об использованном резервном коде, о сбросе второго фактора и
+об исчерпанных попытках входа (claude/mimir_account_protection_v1.md §3.4).
 
 Два способа, выбираются MAIL_BACKEND в .env:
 - log  (по умолчанию) — письмо не отправляется, код пишется в лог
@@ -46,10 +47,41 @@ NEW_DEVICE_BODY = (
 )
 
 
+BACKUP_CODE_SUBJECT = "Mimir: использован резервный код"
+BACKUP_CODE_BODY = (
+    "В ваш аккаунт Mimir вошли или изменили его защиту резервным кодом, {day}.\n"
+    "Осталось резервных кодов: {left}.\n\n"
+    "Если это были вы — выпустите новые резервные коды, когда их станет мало.\n"
+    "Если нет — смените пароль и обратитесь к офицеру безопасности.\n"
+)
+
+TWO_FACTOR_RESET_SUBJECT = "Mimir: второй фактор сброшен"
+TWO_FACTOR_RESET_BODY = (
+    "Второй фактор вашего аккаунта Mimir сброшен офицером безопасности или "
+    "владельцем организации, {day}. Все сеансы закрыты.\n\n"
+    "При следующем входе настройте второй фактор заново.\n"
+    "Если вы об этом не просили — сообщите владельцу организации.\n"
+)
+
+ATTEMPTS_EXHAUSTED_SUBJECT = "Mimir: попытки входа исчерпаны"
+ATTEMPTS_EXHAUSTED_BODY = (
+    "В ваш аккаунт Mimir слишком много раз ввели неверный пароль или код. "
+    "Вход временно закрыт.\n\n"
+    "При следующем входе нужно будет сменить пароль: возможно, его знает "
+    "кто-то посторонний.\n"
+)
+
+
 class Mailer(Protocol):
     def send_verification_code(self, email: str, code: str) -> None: ...
 
     def send_new_device(self, email: str, device_name: str, day: date) -> None: ...
+
+    def send_backup_code_used(self, email: str, day: date, codes_left: int) -> None: ...
+
+    def send_two_factor_reset(self, email: str, day: date) -> None: ...
+
+    def send_attempts_exhausted(self, email: str) -> None: ...
 
 
 class LogMailer:
@@ -63,6 +95,20 @@ class LogMailer:
             "[MAIL_BACKEND=log] Письмо о новом устройстве для %s: %s, %s",
             email, device_name, day.isoformat(),
         )
+
+    def send_backup_code_used(self, email: str, day: date, codes_left: int) -> None:
+        logger.warning(
+            "[MAIL_BACKEND=log] Письмо об использованном резервном коде для %s: %s, осталось %d",
+            email, day.isoformat(), codes_left,
+        )
+
+    def send_two_factor_reset(self, email: str, day: date) -> None:
+        logger.warning(
+            "[MAIL_BACKEND=log] Письмо о сбросе второго фактора для %s: %s", email, day.isoformat(),
+        )
+
+    def send_attempts_exhausted(self, email: str) -> None:
+        logger.warning("[MAIL_BACKEND=log] Письмо об исчерпанных попытках входа для %s", email)
 
 
 class SmtpMailer:
@@ -81,6 +127,24 @@ class SmtpMailer:
             NEW_DEVICE_BODY.format(device=device_name, day=day.strftime("%d.%m.%Y")),
         )
         logger.info("Письмо о новом устройстве отправлено на %s", email)
+
+    def send_backup_code_used(self, email: str, day: date, codes_left: int) -> None:
+        self._send(
+            email, BACKUP_CODE_SUBJECT,
+            BACKUP_CODE_BODY.format(day=day.strftime("%d.%m.%Y"), left=codes_left),
+        )
+        logger.info("Письмо об использованном резервном коде отправлено на %s", email)
+
+    def send_two_factor_reset(self, email: str, day: date) -> None:
+        self._send(
+            email, TWO_FACTOR_RESET_SUBJECT,
+            TWO_FACTOR_RESET_BODY.format(day=day.strftime("%d.%m.%Y")),
+        )
+        logger.info("Письмо о сбросе второго фактора отправлено на %s", email)
+
+    def send_attempts_exhausted(self, email: str) -> None:
+        self._send(email, ATTEMPTS_EXHAUSTED_SUBJECT, ATTEMPTS_EXHAUSTED_BODY)
+        logger.info("Письмо об исчерпанных попытках входа отправлено на %s", email)
 
     def _send(self, email: str, subject: str, body: str) -> None:
         msg = EmailMessage()

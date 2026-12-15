@@ -46,10 +46,83 @@ class LoginRequest(BaseModel):
 
 
 class AuthResponse(BaseModel):
-    """Общий формат ответа для /auth/register и /auth/login."""
+    """Ответ /auth/register и второго шага входа: сеанс открыт."""
 
     user: dict
     token: str
+
+
+class LoginResponse(BaseModel):
+    """Ответ /auth/login. Если второй фактор выключен — сеанс сразу (user,
+    token). Если включён — second_factor_required и временный пропуск на
+    expires_in секунд: им можно только пройти второй шаг
+    (POST /auth/login/second-factor)."""
+
+    user: dict | None = None
+    token: str | None = None
+    second_factor_required: bool = False
+    pass_token: str | None = None
+    expires_in: int | None = None
+
+
+# Код второго фактора: 6 цифр из приложения или резервный код xxxxx-xxxxx
+# (проверяет core/two_factor.py).
+SecondFactorCode = Annotated[str, Field(min_length=6, max_length=20)]
+
+
+class SecondFactorLoginRequest(BaseModel):
+    pass_token: str = Field(..., min_length=1, max_length=200)
+    code: SecondFactorCode
+
+
+class PasswordRequest(BaseModel):
+    password: str = Field(..., min_length=1)
+
+
+class PasswordAndCodeRequest(BaseModel):
+    """Действия над своей защитой: пароль и текущий код (из приложения или
+    резервный) — claude/mimir_account_protection_v1.md §3.5."""
+
+    password: str = Field(..., min_length=1)
+    code: SecondFactorCode
+
+
+class TotpConfirmRequest(BaseModel):
+    code: str = Field(..., pattern=r"^\d{6}$")
+
+
+class TotpSetupResponse(BaseModel):
+    """Секрет показывается один раз; otpauth_uri — для QR-кода (картинку
+    рисует приложение)."""
+
+    secret: str
+    otpauth_uri: str
+
+
+class BackupCodesResponse(BaseModel):
+    """Резервные коды — показываются один раз, в базе только отпечатки."""
+
+    backup_codes: list[str]
+
+
+class TwoFactorStatusOut(BaseModel):
+    """Свой второй фактор: включён ли, обязателен ли (рабочий аккаунт),
+    тип и сколько резервных кодов осталось."""
+
+    enabled: bool
+    required: bool
+    method: str | None
+    backup_codes_left: int
+
+
+class TwoFactorSummaryOut(BaseModel):
+    """Второй фактор человека, как его видит офицер или владелец (Р-Б2.6):
+    настроен ли, тип, сколько резервных кодов осталось. Ни даты, ни
+    секрета, ни кодов."""
+
+    configured: bool
+    method: str | None
+    backup_codes_left: int | None
 
 
 class ContactIn(BaseModel):
@@ -384,6 +457,7 @@ class LoginDeviceOut(BaseModel):
 
 class LoginDevicesListResponse(BaseModel):
     devices: list[LoginDeviceOut]
+    two_factor: TwoFactorSummaryOut
 
 
 class AccountEventOut(BaseModel):

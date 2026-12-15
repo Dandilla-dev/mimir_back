@@ -1,14 +1,23 @@
 """
 core/events_store.py — события аккаунта и события безопасности
-организации (шаг 2, блок 1; claude/mimir_account_protection_v1.md §3.4).
+организации (шаг 2, блоки 1 и 2; claude/mimir_account_protection_v1.md §3.4).
 
 СОБЫТИЯ АККАУНТА (account_events) видит только сам человек:
 - new_device — вход с нового устройства (название устройства);
-- sessions_closed — кто-то по праву роли закрыл все его сеансы (автор).
+- sessions_closed — кто-то по праву роли закрыл все его сеансы (автор);
+- two_factor_enabled / two_factor_disabled — сам включил или выключил
+  второй фактор;
+- backup_codes_regenerated — выпустил новые резервные коды;
+- backup_code_used — вход или действие над своей защитой резервным кодом;
+- two_factor_reset — кто-то по праву роли сбросил его второй фактор (автор);
+- attempts_exhausted — исчерпан лимит неудачных попыток входа: при
+  следующем входе нужно сменить пароль.
 
 СОБЫТИЯ БЕЗОПАСНОСТИ (security_events) видят офицеры организации:
 - new_device — человек из организации вошёл с нового устройства;
 - sessions_closed — офицер или владелец закрыл все сеансы человека;
+- two_factor_reset — офицер или владелец сбросил второй фактор человека;
+- backup_code_used — человек использовал резервный код;
 - work_devices_policy_on / _off — политика «только рабочие устройства»
   включена или выключена (автор).
 org_id — снимок: организация, в которой человек состоял в момент
@@ -39,6 +48,13 @@ NEW_DEVICE = "new_device"
 SESSIONS_CLOSED = "sessions_closed"
 WORK_DEVICES_POLICY_ON = "work_devices_policy_on"
 WORK_DEVICES_POLICY_OFF = "work_devices_policy_off"
+# Шаг 2, блок 2 — второй фактор (миграция 012).
+TWO_FACTOR_ENABLED = "two_factor_enabled"
+TWO_FACTOR_DISABLED = "two_factor_disabled"
+BACKUP_CODES_REGENERATED = "backup_codes_regenerated"
+BACKUP_CODE_USED = "backup_code_used"
+TWO_FACTOR_RESET = "two_factor_reset"
+ATTEMPTS_EXHAUSTED = "attempts_exhausted"
 
 MAX_LIST = 500
 

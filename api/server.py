@@ -28,7 +28,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.deps import auth_store, messages_store, offboarding, settings
 from api.upload_limit import UploadLimitMiddleware
-from api.routes import auth, contacts, messages, moderation, org_dlp, orgs, sessions, users
+from api.routes import (
+    auth, contacts, messages, moderation, org_dlp, orgs, sessions, two_factor, users,
+)
 from core import db
 
 logging.basicConfig(level=logging.INFO)
@@ -36,7 +38,7 @@ logger = logging.getLogger("mimir.api")
 
 # Как часто фоновая задача убирает просроченное: содержимое сообщений,
 # отклонённых модерацией больше суток назад ([РЕШЕНИЕ 10]), просроченные
-# сессии, старые записи попыток входа и аккаунты исключённых, чей 7-дневный
+# сессии, временные пропуска входа, старые записи попыток входа и аккаунты исключённых, чей 7-дневный
 # срок вышел (core/offboarding.py, Б19).
 PURGE_INTERVAL_SECONDS = int(os.getenv("PURGE_INTERVAL_SECONDS", "3600"))
 
@@ -49,6 +51,7 @@ async def _purge_loop() -> None:
         for job in (
             messages_store.purge_rejected_content,
             auth_store.purge_expired_sessions,
+            auth_store.purge_expired_passes,
             auth_store.purge_old_login_attempts,
             offboarding.erase_due,
         ):
@@ -98,7 +101,7 @@ app.add_middleware(
 # Потолок тела POST /messages/send — до разбора формы (аудит, Б6).
 app.add_middleware(UploadLimitMiddleware, limits=lambda: settings.uploads)
 
-for module in (auth, sessions, users, contacts, messages, moderation, orgs, org_dlp):
+for module in (auth, sessions, two_factor, users, contacts, messages, moderation, orgs, org_dlp):
     app.include_router(module.router)
 
 

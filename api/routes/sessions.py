@@ -14,7 +14,8 @@ api/routes/sessions.py — сеансы, устройства входа и со
 сотрудника — офицер, офицера и заместителя — только владелец, владельца —
 никто. Кто может закрыть — тот и видит:
 - GET  /orgs/{org_id}/members/{user_id}/devices        — все устройства
-  человека: название, дата последнего входа, открыт ли сеанс;
+  человека: название, дата последнего входа, открыт ли сеанс; и его второй
+  фактор — настроен ли, тип, сколько резервных кодов осталось (Р-Б2.6);
 - POST /orgs/{org_id}/members/{user_id}/sessions/close — закрыть все его
   сеансы. След — событие аккаунта человеку и событие безопасности, с
   автором.
@@ -32,11 +33,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.deps import (
     auth_store, events_store, get_current_user, require_security_officer,
-    require_sessions_authority,
+    require_sessions_authority, two_factor_store,
 )
 from api.schemas import (
     AccountEventOut, AccountEventsListResponse, LoginDeviceOut, LoginDevicesListResponse,
     SecurityEventOut, SecurityEventsListResponse, SessionOut, SessionsListResponse,
+    TwoFactorSummaryOut,
 )
 from core import db
 from core.auth_store import User
@@ -98,13 +100,20 @@ def list_my_events(
 def list_member_devices(org_id: str, user_id: str, current_user: User = Depends(get_current_user)):
     require_sessions_authority(org_id, user_id, current_user)
     devices = auth_store.list_devices(user_id)
-    return LoginDevicesListResponse(devices=[
-        LoginDeviceOut(
-            device_id=d.device_id, name=d.name, last_login_on=d.last_login_on,
-            has_open_session=d.has_open_session,
-        )
-        for d in devices
-    ])
+    tf = two_factor_store.status(user_id)
+    return LoginDevicesListResponse(
+        devices=[
+            LoginDeviceOut(
+                device_id=d.device_id, name=d.name, last_login_on=d.last_login_on,
+                has_open_session=d.has_open_session,
+            )
+            for d in devices
+        ],
+        two_factor=TwoFactorSummaryOut(
+            configured=tf.enabled, method=tf.method,
+            backup_codes_left=tf.backup_codes_left if tf.enabled else None,
+        ),
+    )
 
 
 @router.post("/orgs/{org_id}/members/{user_id}/sessions/close")
