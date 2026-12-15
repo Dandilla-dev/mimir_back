@@ -127,9 +127,7 @@ def test_restore_within_window(api, client, corp):
     r = client.post(f"/orgs/{corp['org']}/members/{corp['emp']}/restore", headers=corp["h_owner"])
     assert r.status_code == 200 and r.json()["role"] == "member" and r.json()["status"] == "approved"
 
-    r = _login(client, "emp@corp.com")
-    assert r.status_code == 200
-    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    h = api.login("emp@corp.com")
     assert [m["text"] for m in api.inbox(h)] == ["договорённость"], "переписка на месте"
     assert client.get(f"/orgs/{corp['org']}/removals", headers=corp["h_owner"]).json()["removals"] == []
 

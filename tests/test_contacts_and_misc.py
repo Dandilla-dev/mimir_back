@@ -1,5 +1,6 @@
 """Контакты, health, CORS, персистентность."""
 
+from api.deps import two_factor_store
 from core.auth_store import AuthStore
 from core import db
 
@@ -29,4 +30,4 @@ def test_cors_only_allowed_origin(client):
 def test_data_survives_new_pool(api):
     user_id, _ = api.register("anna@example.com")
     db.close_pool()
-    assert AuthStore().user_by_id(user_id).email == "anna@example.com"
+    assert AuthStore(two_factor_store).user_by_id(user_id).email == "anna@example.com"

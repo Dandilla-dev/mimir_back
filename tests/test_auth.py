@@ -5,6 +5,7 @@ import hashlib
 import pytest
 
 from core import db
+from api.deps import two_factor_store
 from core.auth_store import AuthStore
 from tests.conftest import DEVICE_KEY, PASSWORD
 
@@ -90,7 +91,7 @@ def test_session_expires(api, client):
     with db.transaction() as conn:
         conn.execute("UPDATE sessions SET expires_on = utc_today() - 1")
     assert client.get("/auth/me", headers=headers).status_code == 401
-    assert AuthStore().purge_expired_sessions() == 1
+    assert AuthStore(two_factor_store).purge_expired_sessions() == 1
 
 
 def test_login_throttled_after_five_failures(api, client):

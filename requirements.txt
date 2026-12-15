@@ -17,5 +17,11 @@ psycopg-pool==3.2.4
 # Пароли
 bcrypt==4.2.0
 
+# Второй фактор (шаг 2, блок 2): коды TOTP и шифрование секретов в базе.
+# pyotp — MIT; cryptography — Apache-2.0 или BSD-3-Clause (она же нужна
+# библиотеке passkey в блоке 3).
+pyotp==2.12.5
+cryptography==51.0.1
+
 # WebSocket (используется через fastapi/uvicorn[standard], указан явно)
 websockets==13.1

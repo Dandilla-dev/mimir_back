@@ -11,8 +11,16 @@ api/deps.py — общее для всех маршрутов: экземпля�
   удержания (снимок, [РЕШЕНИЕ 7]); не отправитель; офицер; для
   привилегированного отправителя — и владелец или заместитель (аудит Б16);
 - require_owner_or_deputy   — владелец или его заместитель (роли, миграция 002);
-- require_sessions_authority — кто видит устройства человека и закрывает
-  его сеансы: лестница ролей (шаг 2, блок 1).
+- require_sessions_authority — кто видит устройства и второй фактор
+  человека, закрывает его сеансы и сбрасывает второй фактор: лестница
+  ролей (шаг 2, блоки 1–2).
+
+Текущий пользователь — три ступени (get_current_user*):
+- только токен — «кто я», подтверждение почты;
+- подтверждённая почта — плюс настройка второго фактора и смена пароля;
+- полный доступ — почта подтверждена, пароль не требует смены, у рабочего
+  аккаунта настроен второй фактор (claude/mimir_account_protection_v1.md
+  §3.5, решения Р-Б2.1, Р-Б2.3).
 """
 
 from __future__ import annotations
@@ -36,11 +44,16 @@ from core.offboarding import Offboarding
 from core.moderation_decisions_store import ModerationDecisionsStore
 from core.moderation_store import ModerationStore
 from core.org_store import OrgStore
+from core.two_factor import SecretCipher, TwoFactorStore, load_secret_key
 from core.watchlist_store import WatchlistStore
 
 settings = get_settings()
 
-auth_store = AuthStore()
+# Без ключа шифрования секретов второго фактора сервер не запускается
+# (решение Р-Б2.7): load_secret_key() поднимает ошибку с подсказкой.
+two_factor_store = TwoFactorStore(SecretCipher(load_secret_key()))
+events_store = EventsStore()
+auth_store = AuthStore(two_factor_store, events_store)
 contacts_store = ContactsStore(auth_store)
 messages_store = MessagesStore()
 org_store = OrgStore()
@@ -52,7 +65,6 @@ watchlist_store = WatchlistStore()
 access_store = AccessStore()
 isolation_decisions_store = IsolationDecisionsStore()
 counterparties_store = CounterpartiesStore()
-events_store = EventsStore()
 offboarding = Offboarding(
     org_store, auth_store, isolation_store, messages_store, moderation_store,
     contacts_store, access_store, events_store,
@@ -110,16 +122,45 @@ def get_current_user_unverified_ok(authorization: str | None = Header(default=No
     return user
 
 
-def get_current_user(authorization: str | None = Header(default=None)) -> User:
-    """Пользователь по токену, ТОЛЬКО с подтверждённым email (аудит, Б15).
-    Неподтверждённый аккаунт может лишь войти, подтвердить почту и выйти —
-    для системы его ещё нет: ни сообщений, ни организаций, ни контактов,
-    ни профилей (mimir_external_counterparty_v1.md §5). Ответ 403, а не
-    401: токен настоящий, клиенту нужно показать экран ввода кода, а не
-    экран входа."""
+def get_current_user_protection_ok(authorization: str | None = Header(default=None)) -> User:
+    """Пользователь с подтверждённым email (аудит, Б15). Неподтверждённый
+    аккаунт может лишь войти, подтвердить почту и выйти — для системы его
+    ещё нет: ни сообщений, ни организаций, ни контактов, ни профилей
+    (mimir_external_counterparty_v1.md §5). Ответ 403, а не 401: токен
+    настоящий, клиенту нужно показать экран ввода кода, а не экран входа.
+
+    Только для настройки своей защиты — второй фактор и смена пароля:
+    они открыты и тогда, когда остальное закрыто (get_current_user)."""
     user = get_current_user_unverified_ok(authorization)
     if not user.email_verified:
         raise HTTPException(status_code=403, detail=EMAIL_NOT_VERIFIED_DETAIL)
+    return user
+
+
+MUST_CHANGE_DETAIL = (
+    "Попытки входа были исчерпаны — смените пароль (POST /auth/password); "
+    "до этого доступ закрыт"
+)
+TWO_FACTOR_REQUIRED_DETAIL = (
+    "Рабочему аккаунту нужен второй фактор — настройте его "
+    "(POST /auth/2fa/totp/setup); до этого доступ закрыт"
+)
+
+
+def get_current_user(authorization: str | None = Header(default=None)) -> User:
+    """Пользователь с полным доступом. Закрыто всё, кроме «кто я», выхода и
+    настройки своей защиты, если:
+    - email не подтверждён (Б15);
+    - попытки входа были исчерпаны и пароль ещё не сменён (Р-Б2.3);
+    - человек состоит в организации, а второй фактор не настроен (Р-Б2.1) —
+      так же, как без подтверждённой почты: переписка с коллегами — тоже
+      данные организации.
+    Ответ 403 с объяснением — клиент показывает нужный экран."""
+    user = get_current_user_protection_ok(authorization)
+    if user.must_change_password:
+        raise HTTPException(status_code=403, detail=MUST_CHANGE_DETAIL)
+    if user.two_factor_required and not user.two_factor_enabled:
+        raise HTTPException(status_code=403, detail=TWO_FACTOR_REQUIRED_DETAIL)
     return user
 
 
@@ -263,9 +304,9 @@ def require_owner_or_deputy(org_id: str, current_user: User) -> None:
 
 
 def require_sessions_authority(org_id: str, target_user_id: str, current_user: User) -> None:
-    """Кто видит устройства человека и закрывает его сеансы
-    (claude/mimir_account_protection_v1.md §3.3, решение Р-1.5) — та же
-    лестница ролей, что для сброса пароля и второго фактора:
+    """Кто видит устройства и второй фактор человека, закрывает его сеансы
+    и сбрасывает второй фактор (claude/mimir_account_protection_v1.md
+    §3.3, §3.6; решения Р-1.5, Р-Б2.6) — лестница ролей:
     - сотрудника — security_officer его организации;
     - офицера и заместителя — только владелец;
     - владельца — никто: свои сеансы он видит и закрывает сам (/auth/sessions);
